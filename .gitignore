@@ -1,0 +1,16 @@
+# .NET build output (all projects)
+**/bin/
+**/obj/
+publish/
+
+# Legacy explicit entries (now covered above)
+SoundCombineApp/publish/
+CompareApp/publish/
+*.user
+
+# Claude Code session data
+.claude/
+
+# Windows
+Thumbs.db
+Desktop.ini

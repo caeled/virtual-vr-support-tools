@@ -1,0 +1,1034 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="color-scheme" content="dark" />
+<link rel="icon" href="data:," />
+<title>The On-Call Console</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Exo+2:wght@500;600;700;800&family=Share+Tech+Mono&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#070a0f; --bg2:#0b111c; --panel:#111927; --panel2:#162032; --panel3:#0d1522;
+    --line:#24344d; --line2:#2f4562;
+    --amber:#ff9f1c; --amber2:#ffb84d; --peach:#e8a87c; --peri:#8ea6c8; --peri2:#b8c9e2;
+    --cyan:#4fd8e8; --green:#3ddc84; --green-dim:#1e7a4a; --red:#ff5252; --yellow:#ffd166;
+    --text:#e8eef6; --muted:#93a5bd; --muted2:#6b7f9a;
+    --mono:'Share Tech Mono', ui-monospace, monospace;
+    --sans:'Inter', system-ui, sans-serif;
+    --disp:'Exo 2', system-ui, sans-serif;
+    --radius:14px;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;background:var(--bg);color:var(--text);font-family:var(--sans)}
+  button,input,select{font:inherit;min-height:44px}
+  button{cursor:pointer}
+  a{color:var(--cyan)}
+
+  /* ---------- TOP STATUS STRIP ---------- */
+  .topbar{
+    display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center;justify-content:space-between;
+    padding:10px 16px;background:#05070b;border-bottom:2px solid var(--amber);
+    font-family:var(--mono);font-size:12.5px;letter-spacing:.04em;text-transform:uppercase;
+  }
+  .topbar .left,.topbar .right{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center}
+  .pill{display:inline-flex;align-items:center;gap:7px;padding:5px 10px;border:1px solid var(--line2);border-radius:999px;background:var(--panel3);white-space:nowrap}
+  .dot{width:8px;height:8px;border-radius:50%;background:var(--green);box-shadow:0 0 8px var(--green);flex:none}
+  .dot.amber{background:var(--amber);box-shadow:0 0 8px var(--amber)}
+  .dot.cyan{background:var(--cyan);box-shadow:0 0 8px var(--cyan)}
+  .topbar b{color:#fff}
+  #clock{color:var(--amber2);font-size:14px}
+
+  /* ---------- BRIDGE / ROOM ---------- */
+  .room-wrap{padding:14px 14px 0;max-width:1440px;margin:0 auto}
+  .room{
+    position:relative;border:1px solid var(--line);border-radius:20px;overflow:hidden;
+    background:
+      radial-gradient(1100px 420px at 50% -80px, rgba(79,216,232,.12), transparent 60%),
+      radial-gradient(800px 300px at 50% 115%, rgba(255,159,28,.10), transparent 60%),
+      linear-gradient(180deg,#0c1422 0%, #0a101c 55%, #070b12 100%);
+    padding:16px 16px 0;
+    transition:transform .25s ease;
+    transform-style:preserve-3d;
+  }
+  .room-head{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end;justify-content:space-between;margin-bottom:12px}
+  .room-head h1{font-family:var(--disp);font-size:clamp(22px,3.4vw,34px);line-height:1;margin:0;letter-spacing:.02em;font-weight:800}
+  .room-head h1 span{color:var(--amber)}
+  .room-head p{margin:4px 0 0;color:var(--muted);font-size:13.5px;max-width:62ch;line-height:1.45}
+  .head-actions{display:flex;gap:8px;flex-wrap:wrap}
+  .btn{
+    border:1px solid var(--line2);background:var(--panel2);color:var(--text);
+    padding:9px 14px;border-radius:999px;font-weight:600;font-size:13.5px;display:inline-flex;align-items:center;gap:8px;
+  }
+  .btn:hover{border-color:var(--amber);color:#fff}
+  .btn.primary{background:var(--amber);border-color:var(--amber);color:#111}
+  .btn.primary:hover{background:var(--amber2)}
+  .btn.ghost{background:transparent}
+  .btn.small{min-height:36px;padding:6px 12px;font-size:12.5px}
+
+  /* Bridge grid: racks | viewscreen | racks */
+  .bridge{display:grid;grid-template-columns:168px 1fr 168px;gap:12px;align-items:stretch}
+  @media(max-width:900px){.bridge{grid-template-columns:1fr 1fr}.viewscreen{grid-column:1/-1;order:-1}}
+  @media(max-width:520px){.bridge{grid-template-columns:1fr 1fr}}
+
+  .rack-col{display:flex;flex-direction:column;gap:10px}
+  .rack{
+    background:linear-gradient(180deg,#131e30,#0d1624);border:1px solid var(--line);border-radius:10px;padding:9px 9px 7px;
+  }
+  .rack h4{margin:0 0 7px;font-family:var(--mono);font-size:10.5px;letter-spacing:.12em;color:var(--peri2);display:flex;justify-content:space-between;gap:6px}
+  .rack h4 em{font-style:normal;color:var(--muted2)}
+  .units{display:grid;gap:3px}
+  .unit{height:11px;border-radius:3px;background:#1a2942;border:1px solid #223656;display:flex;align-items:center;gap:4px;padding:0 5px;overflow:hidden}
+  .unit i{width:5px;height:5px;border-radius:50%;background:var(--green);flex:none}
+  .unit i.a{background:var(--amber)} .unit i.c{background:var(--cyan)} .unit i.off{background:#334155;box-shadow:none}
+  .unit.warn{border-color:#7a4a12;background:#2a1e0e}
+  .unit.warn i{background:var(--amber);box-shadow:0 0 6px var(--amber)}
+  .unit.crit{border-color:#7a2222;background:#2a1010}
+  .unit.crit i{background:var(--red);box-shadow:0 0 6px var(--red)}
+  .blink{animation:blink 1.6s infinite}
+  @keyframes blink{0%,100%{opacity:1}50%{opacity:.25}}
+  @media(prefers-reduced-motion:reduce){.blink{animation:none}}
+
+  /* Viewscreen */
+  .viewscreen{
+    background:#050a12;border:2px solid var(--line2);border-radius:16px;overflow:hidden;display:flex;flex-direction:column;min-width:0;
+    box-shadow:0 0 0 4px #0a1220, 0 18px 40px rgba(0,0,0,.45), inset 0 0 60px rgba(79,216,232,.05);
+  }
+  .vs-bar{
+    display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;
+    background:linear-gradient(90deg,var(--amber) 0 118px, #1a2942 118px);padding:0 12px 0 0;min-height:42px;
+  }
+  .vs-bar .vs-tag{font-family:var(--disp);font-weight:800;font-size:12px;letter-spacing:.14em;color:#111;padding:10px 12px;text-transform:uppercase}
+  .vs-bar .vs-meta{font-family:var(--mono);font-size:11.5px;color:var(--peri2);display:flex;gap:12px;flex-wrap:wrap;padding:6px 0}
+  @media(max-width:640px){
+    .vs-bar{background:var(--panel2);flex-direction:column;align-items:stretch;padding:0}
+    .vs-bar .vs-tag{background:var(--amber);text-align:left}
+    .vs-bar .vs-meta{padding:8px 12px;gap:6px 12px}
+  }
+  .vs-body{padding:14px 16px 16px;display:flex;flex-direction:column;gap:14px}
+  .vs-title-row{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between}
+  .server-name-wrap{display:flex;align-items:center;gap:10px;flex-wrap:wrap;min-width:0}
+  .server-name-wrap label{font-family:var(--mono);font-size:11px;letter-spacing:.14em;color:var(--muted);text-transform:uppercase}
+  /* The viewscreen server name IS an editable field */
+  #vsServerName{
+    background:transparent;border:1px dashed transparent;border-bottom:2px solid var(--amber);color:#fff;
+    font-family:var(--disp);font-weight:800;font-size:clamp(24px,3.2vw,36px);letter-spacing:.01em;
+    padding:2px 6px;min-height:48px;max-width:min(420px,72vw);border-radius:6px;
+  }
+  #vsServerName:hover{border-color:var(--line2)}
+  #vsServerName:focus{outline:2px solid var(--cyan);outline-offset:2px;background:#0b1626;border-bottom-color:transparent}
+  .status-badge{display:inline-flex;align-items:center;gap:8px;background:#0d2b1a;border:1px solid var(--green-dim);color:#a7f3c7;padding:7px 12px;border-radius:999px;font-family:var(--mono);font-size:12px;letter-spacing:.08em}
+  .status-badge.warn{background:#2b210d;border-color:#7a5a12;color:#ffe1a0}
+  .vs-hostline{font-family:var(--mono);color:var(--peri2);font-size:13px;display:flex;flex-wrap:wrap;gap:6px 16px}
+  .vs-hostline b{color:var(--cyan);font-weight:400}
+  .meters{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+  @media(max-width:640px){.meters{grid-template-columns:1fr 1fr}}
+  .meter{background:var(--panel3);border:1px solid var(--line);border-radius:10px;padding:10px 12px}
+  .meter label{font-family:var(--mono);font-size:10.5px;letter-spacing:.12em;color:var(--muted);text-transform:uppercase;display:flex;justify-content:space-between}
+  .meter label output{color:#fff}
+  .bar{height:8px;background:#1c2c47;border-radius:999px;margin-top:8px;overflow:hidden}
+  .bar i{display:block;height:100%;background:var(--cyan);border-radius:999px;transition:width .6s ease}
+  .bar i.g{background:var(--green)} .bar i.a{background:var(--amber)} .bar i.r{background:var(--red)}
+  .vs-grid{display:grid;grid-template-columns:1.2fr .8fr;gap:12px}
+  @media(max-width:640px){.vs-grid{grid-template-columns:1fr}}
+  .vs-box{background:var(--panel3);border:1px solid var(--line);border-radius:10px;padding:11px 12px}
+  .vs-box h3{margin:0 0 8px;font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:var(--peri2);font-family:var(--mono);font-weight:400}
+  .svc{list-style:none;margin:0;padding:0;display:grid;gap:6px;font-size:13px}
+  .svc li{display:flex;justify-content:space-between;gap:10px;border-bottom:1px dashed #1e2f4a;padding-bottom:5px}
+  .svc li:last-child{border-bottom:0;padding-bottom:0}
+  .svc .ok{color:var(--green);font-family:var(--mono);font-size:11.5px}
+  .svc .warn{color:var(--amber2);font-family:var(--mono);font-size:11.5px}
+  .event-log{font-family:var(--mono);font-size:12px;line-height:1.65;color:#c4d3e8;margin:0;list-style:none;padding:0}
+  .event-log li b{color:var(--amber2);font-weight:400}
+  .event-log li .t{color:var(--muted2)}
+
+  /* Floor / desk edge */
+  .desk-edge{
+    margin:14px -16px 0;padding:10px 16px 12px;
+    background:linear-gradient(180deg,#1a1206,#0d0a05);border-top:3px solid var(--amber);
+    display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center;justify-content:space-between;
+    font-family:var(--mono);font-size:12px;color:#d8c9a8;letter-spacing:.05em;
+  }
+
+  /* ---------- CONSOLE DESK ---------- */
+  .desk{max-width:1440px;margin:0 auto;padding:14px;display:grid;grid-template-columns:340px 1fr 380px;gap:14px;align-items:start}
+  @media(max-width:1180px){.desk{grid-template-columns:1fr 1fr}.panel.ps{grid-column:1/-1;order:3}}
+  @media(max-width:700px){.desk{grid-template-columns:1fr}}
+  .panel{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);overflow:hidden}
+  .panel-head{
+    display:flex;align-items:center;justify-content:space-between;gap:10px;padding:11px 14px;
+    background:var(--panel2);border-bottom:1px solid var(--line);
+  }
+  .panel-head h2{margin:0;font-family:var(--disp);font-size:14px;letter-spacing:.1em;text-transform:uppercase;font-weight:700;display:flex;gap:9px;align-items:center}
+  .panel-head h2::before{content:"";width:22px;height:10px;border-radius:999px;background:var(--amber);flex:none}
+  .panel-head h2.cyan::before{background:var(--cyan)}
+  .panel-head h2.green::before{background:var(--green)}
+  .panel-head span{font-family:var(--mono);font-size:11px;color:var(--muted)}
+  .panel-body{padding:14px}
+
+  /* Target form */
+  .field{margin-bottom:12px}
+  .field label{display:block;font-family:var(--mono);font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--peri2);margin-bottom:6px}
+  .field input{
+    width:100%;background:#070d18;border:1px solid var(--line2);color:#fff;border-radius:9px;padding:10px 12px;
+    font-family:var(--mono);font-size:15px;
+  }
+  .field input:focus{outline:2px solid var(--cyan);outline-offset:1px;border-color:transparent}
+  .field p{margin:6px 0 0;font-size:12px;color:var(--muted);line-height:1.45}
+  .target-summary{background:#070d18;border:1px solid var(--line);border-radius:9px;padding:10px 12px;font-family:var(--mono);font-size:12.5px;line-height:1.7;color:#c4d3e8;margin-top:12px;word-break:break-all}
+  .target-summary b{color:var(--cyan);font-weight:400}
+  .apply-row{display:flex;gap:8px;flex-wrap:wrap;margin-top:4px}
+  .presets{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}
+  .chip{border:1px solid var(--line2);background:transparent;color:var(--peri2);border-radius:999px;padding:6px 11px;font-size:12px;font-family:var(--mono);min-height:36px}
+  .chip:hover{border-color:var(--cyan);color:#fff}
+
+  /* PowerShell */
+  .ps-actions{display:flex;flex-wrap:wrap;gap:7px;margin-bottom:12px}
+  .ps-btn{
+    background:#0a2540;border:1px solid #1d4e79;color:#dbeafe;border-radius:8px;padding:8px 11px;
+    font-family:var(--mono);font-size:12px;min-height:40px;text-align:left;
+  }
+  .ps-btn:hover{border-color:var(--cyan);background:#0d3055}
+  .ps-btn.danger{border-color:#6b2222;background:#2a1111;color:#fecaca}
+  .terminal{
+    background:#012456;color:#e6f0ff;border-radius:10px;border:1px solid #0a3a7a;overflow:hidden;
+  }
+  .term-bar{background:#0a3a7a;padding:7px 11px;font-family:var(--mono);font-size:11.5px;display:flex;justify-content:space-between;gap:10px;color:#bfdbfe}
+  .term-out{
+    padding:12px;font-family:var(--mono);font-size:12.8px;line-height:1.6;white-space:pre-wrap;word-break:break-word;
+    height:340px;overflow:auto;margin:0;
+  }
+  .term-out .cmd{color:#ffd166}
+  .term-out .dim{color:#8fb3e8}
+  .term-input-row{display:flex;gap:0;border-top:1px solid #0a3a7a;background:#012456}
+  .term-input-row span{font-family:var(--mono);font-size:12.8px;color:#ffd166;padding:11px 4px 11px 12px;white-space:nowrap}
+  .term-input-row input{flex:1;background:transparent;border:0;color:#fff;font-family:var(--mono);font-size:12.8px;padding:11px 8px 11px 0;min-height:44px}
+  .term-input-row input:focus{outline:none}
+  .term-input-row:focus-within{box-shadow:inset 0 0 0 1px var(--cyan)}
+
+  /* Ping field */
+  .ping-table{width:100%;border-collapse:collapse;font-size:13px}
+  .ping-table th{font-family:var(--mono);font-size:10.5px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);text-align:left;padding:6px 6px;border-bottom:1px solid var(--line)}
+  .ping-table td{padding:9px 6px;border-bottom:1px solid #1a2942;vertical-align:middle}
+  .ping-table tr:last-child td{border-bottom:0}
+  .ping-table .host{font-family:var(--mono);font-size:12.5px;color:#fff;word-break:break-all}
+  .ping-table .label{color:var(--muted);font-size:12px}
+  .ms{font-family:var(--mono);font-weight:700;white-space:nowrap}
+  .ms.good{color:var(--green)} .ms.mid{color:var(--yellow)} .ms.bad{color:var(--red)} .ms.idle{color:var(--muted2);font-weight:400}
+  .ping-note{font-size:12px;color:var(--muted);line-height:1.55;margin:10px 0 0}
+  .ping-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+
+  /* ---------- POWELLTEC TOOLS DECK ---------- */
+  .deck-wrap{max-width:1440px;margin:0 auto;padding:0 14px 14px}
+  .deck{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);overflow:hidden}
+  .deck-head{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;padding:13px 16px;background:linear-gradient(90deg,#132238,#16283f);border-bottom:2px solid var(--amber)}
+  .deck-head h2{margin:0;font-family:var(--disp);font-size:clamp(17px,2.4vw,22px);font-weight:800;letter-spacing:.03em}
+  .deck-head h2 span{color:var(--amber)}
+  .deck-head p{margin:3px 0 0;color:var(--muted);font-size:12.5px;max-width:72ch;line-height:1.5}
+  .deck-head .deck-target{font-family:var(--mono);font-size:12px;color:var(--cyan);border:1px solid var(--line2);border-radius:999px;padding:7px 12px;background:#070d18;white-space:nowrap}
+  .relay-bar{display:grid;grid-template-columns:1.4fr 1fr auto;gap:10px;padding:12px 16px;background:var(--panel3);border-bottom:1px solid var(--line);align-items:end}
+  @media(max-width:760px){.relay-bar{grid-template-columns:1fr}}
+  .relay-bar .field{margin:0}
+  .relay-status{font-family:var(--mono);font-size:11.5px;color:var(--muted);padding:0 16px 10px;background:var(--panel3)}
+  .relay-status b{color:var(--amber2);font-weight:400}
+  .deck-grid{display:grid;grid-template-columns:1.05fr .95fr;gap:0;align-items:start}
+  @media(max-width:980px){.deck-grid{grid-template-columns:1fr}}
+  .tool-groups{padding:14px 16px;display:grid;gap:16px;border-right:1px solid var(--line)}
+  @media(max-width:980px){.tool-groups{border-right:0;border-bottom:1px solid var(--line)}}
+  .tool-group h3{margin:0 0 8px;font-family:var(--mono);font-size:11px;letter-spacing:.16em;text-transform:uppercase;color:var(--peri2);display:flex;justify-content:space-between}
+  .tool-group h3 em{font-style:normal;color:var(--muted2)}
+  .tool-group h3 .warn-tag{color:var(--amber2)}
+  .tool-btns{display:flex;flex-wrap:wrap;gap:6px}
+  .tool-btn{border:1px solid var(--line2);background:#0a1424;color:var(--peri2);border-radius:8px;padding:8px 11px;font-size:12.5px;font-family:var(--mono);min-height:40px}
+  .tool-btn:hover{border-color:var(--cyan);color:#fff}
+  .tool-btn.active{border-color:var(--amber);background:#2a1e0e;color:#ffe1a0}
+  .tool-btn.manage{border-style:dashed}
+  .tool-detail{padding:14px 16px;display:flex;flex-direction:column;gap:12px}
+  .tool-detail h3{margin:0;font-family:var(--disp);font-size:19px;font-weight:700}
+  .tool-detail .tdesc{margin:0;color:var(--muted);font-size:13px;line-height:1.55}
+  .tool-detail .tgroup{font-family:var(--mono);font-size:10.5px;letter-spacing:.14em;text-transform:uppercase;color:var(--cyan)}
+  .cmd-preview{background:#05080f;border:1px solid var(--line2);border-radius:10px;padding:11px 12px;font-family:var(--mono);font-size:12.3px;line-height:1.6;color:#c4f0d0;white-space:pre-wrap;word-break:break-word;max-height:300px;overflow:auto;margin:0}
+  .confirm-box{background:#2b1408;border:1px solid #7a4a12;border-radius:10px;padding:12px 13px}
+  .confirm-box p{margin:0 0 10px;font-size:13px;line-height:1.55;color:#ffe1a0}
+  .deck-out{background:#012456;border:1px solid #0a3a7a;border-radius:10px;padding:12px;font-family:var(--mono);font-size:12.5px;line-height:1.6;color:#e6f0ff;white-space:pre-wrap;word-break:break-word;height:260px;overflow:auto;margin:0}
+  .deck-out .cmd{color:#ffd166}.deck-out .err{color:#fca5a5}.deck-out .ok{color:#86efac}.deck-out .dim{color:#8fb3e8}
+  .deck-actions{display:flex;gap:8px;flex-wrap:wrap}
+  .filter-row{padding:12px 16px 0}
+  .filter-row input{width:100%;background:#070d18;border:1px solid var(--line2);color:#fff;border-radius:9px;padding:10px 12px;font-family:var(--mono);font-size:13.5px}
+  .filter-row input:focus{outline:2px solid var(--cyan);outline-offset:1px}
+
+  footer{max-width:1440px;margin:0 auto;padding:4px 16px 26px;color:var(--muted2);font-size:12.5px;line-height:1.6;display:flex;flex-wrap:wrap;gap:6px 20px;justify-content:space-between}
+  .toast{
+    position:fixed;left:50%;bottom:18px;transform:translate(-50%,20px);opacity:0;pointer-events:none;
+    background:#0d2b1a;border:1px solid var(--green-dim);color:#d1fae5;padding:11px 16px;border-radius:999px;
+    font-family:var(--mono);font-size:13px;transition:.25s ease;z-index:50;max-width:92vw;text-align:center;
+  }
+  .toast.show{opacity:1;transform:translate(-50%,0)}
+  body.vr .room{transform:scale(1.01)}
+  body.vr .room-wrap{max-width:none}
+</style>
+</head>
+<body>
+
+<div class="topbar" role="status">
+  <div class="left">
+    <span class="pill"><span class="dot"></span> VPN <b>&nbsp;CONNECTED</b></span>
+    <span class="pill"><span class="dot cyan"></span> TUNNEL <b>&nbsp;HOME LAB</b></span>
+    <span class="pill"><span class="dot amber"></span> ON CALL <b>&nbsp;S. POWELL</b></span>
+  </div>
+  <div class="right">
+    <span class="pill">SHIFT <b>&nbsp;NIGHT — 19:00 → 07:00</b></span>
+    <span id="clock">--:--:-- EST</span>
+  </div>
+</div>
+
+<div class="room-wrap">
+  <div class="room" id="room">
+    <div class="room-head">
+      <div>
+        <h1>THE ON-CALL <span>CONSOLE</span></h1>
+        <p>VPN in, sit down, and the room becomes the server. The rack that's hurting is the one glowing — no hunting through tabs at 3 a.m. This is a working mock-up: retarget it, run the PowerShell desk, and ping from the chair.</p>
+      </div>
+      <div class="head-actions">
+        <button class="btn" id="vrToggle" type="button">◉ Headset view</button>
+        <button class="btn ghost" id="calmBtn" type="button">Acknowledge alerts</button>
+      </div>
+    </div>
+
+    <div class="bridge">
+      <!-- LEFT RACKS -->
+      <div class="rack-col" aria-label="Left server racks">
+        <div class="rack"><h4>RACK A1 <em>CORE</em></h4><div class="units">
+          <div class="unit"><i></i><i class="c"></i><i></i></div><div class="unit"><i></i><i></i></div><div class="unit"><i class="blink"></i><i></i><i class="c"></i></div><div class="unit"><i></i></div><div class="unit"><i class="c"></i><i></i></div><div class="unit"><i></i><i></i></div>
+        </div></div>
+        <div class="rack"><h4>RACK A2 <em>STORAGE</em></h4><div class="units">
+          <div class="unit"><i></i><i></i></div><div class="unit warn"><i></i><i class="a"></i></div><div class="unit"><i></i><i class="c"></i></div><div class="unit"><i></i></div><div class="unit"><i class="off"></i><i></i></div><div class="unit"><i></i><i></i></div>
+        </div></div>
+        <div class="rack"><h4>RACK A3 <em>NETWORK</em></h4><div class="units">
+          <div class="unit"><i class="c"></i><i></i></div><div class="unit"><i></i></div><div class="unit"><i></i><i class="blink c"></i></div><div class="unit"><i></i><i></i></div>
+        </div></div>
+      </div>
+
+      <!-- MAIN VIEWSCREEN -->
+      <section class="viewscreen" aria-label="Main viewscreen">
+        <div class="vs-bar">
+          <span class="vs-tag">Main Viewer</span>
+          <div class="vs-meta"><span>OPS / <span data-target-name>POWELLSERVER</span></span><span id="vsUptime">UPTIME 14d 06:22</span><span>SESSION #0417</span></div>
+        </div>
+        <div class="vs-body">
+          <div class="vs-title-row">
+            <div class="server-name-wrap">
+              <label for="vsServerName">Server — tap to rename</label>
+              <input id="vsServerName" value="PowellServer" aria-label="Server name, editable" autocomplete="off" spellcheck="false" />
+            </div>
+            <span class="status-badge" id="vsBadge"><span class="dot"></span> OPERATIONAL</span>
+          </div>
+          <div class="vs-hostline">
+            <span>TARGET&nbsp; <b id="vsHost">POWELLSERVER</b></span>
+            <span>ROLE&nbsp; <b>FILES · MEDIA · IIS · LAB HOST</b></span>
+            <span>OS&nbsp; <b>WINDOWS SERVER</b></span>
+          </div>
+
+          <div class="meters" aria-label="Server load">
+            <div class="meter"><label>CPU <output id="mCpuV">23%</output></label><div class="bar"><i id="mCpu" class="g" style="width:23%"></i></div></div>
+            <div class="meter"><label>Memory <output id="mMemV">61%</output></label><div class="bar"><i id="mMem" style="width:61%"></i></div></div>
+            <div class="meter"><label>Disk C: <output id="mDiskV">74%</output></label><div class="bar"><i id="mDisk" class="a" style="width:74%"></i></div></div>
+            <div class="meter"><label>Network <output id="mNetV">38%</output></label><div class="bar"><i id="mNet" class="g" style="width:38%"></i></div></div>
+          </div>
+
+          <div class="vs-grid">
+            <div class="vs-box">
+              <h3>Services — <span data-target-name>PowellServer</span></h3>
+              <ul class="svc">
+                <li><span>IIS — Everyday Cool sites</span><span class="ok">● RUNNING</span></li>
+                <li><span>File Shares — Z: Library</span><span class="ok">● RUNNING</span></li>
+                <li><span>AI-Delivery Sync (15 min)</span><span class="ok">● RUNNING</span></li>
+                <li><span>Windows Update</span><span class="warn">● REBOOT PENDING</span></li>
+              </ul>
+            </div>
+            <div class="vs-box">
+              <h3>Last events</h3>
+              <ul class="event-log">
+                <li><span class="t">02:14</span> <b>Night staff:</b> “IIS pool recycled, sites back.”</li>
+                <li><span class="t">01:47</span> Disk queue spike on A2 — watching.</li>
+                <li><span class="t">00:03</span> Backup completed, 0 errors.</li>
+              </ul>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- RIGHT RACKS -->
+      <div class="rack-col" aria-label="Right server racks">
+        <div class="rack"><h4>RACK B1 <em>VIRTUAL</em></h4><div class="units">
+          <div class="unit"><i></i><i></i></div><div class="unit"><i class="c"></i></div><div class="unit"><i></i><i class="blink"></i></div><div class="unit"><i></i></div><div class="unit"><i></i><i></i></div><div class="unit"><i class="off"></i></div>
+        </div></div>
+        <div class="rack"><h4>RACK B2 <em>BACKUP</em></h4><div class="units">
+          <div class="unit"><i></i></div><div class="unit"><i></i><i class="c"></i></div><div class="unit"><i></i></div><div class="unit"><i></i><i></i></div><div class="unit"><i></i></div>
+        </div></div>
+        <div class="rack"><h4>RACK B3 <em>POWER</em></h4><div class="units">
+          <div class="unit"><i></i><i></i></div><div class="unit"><i></i></div><div class="unit crit"><i></i><i></i></div><div class="unit"><i class="c"></i></div>
+        </div></div>
+      </div>
+    </div>
+
+    <div class="desk-edge">
+      <span>⬢ CENTRE CONSOLE — TARGET · POWERSHELL · PING FIELD BELOW</span>
+      <span id="deskTarget">NOW TARGETING: POWELLSERVER</span>
+    </div>
+  </div>
+</div>
+
+<!-- ================= CONSOLE DESK ================= -->
+<main class="desk">
+
+  <!-- 1. TARGET PANEL -->
+  <section class="panel" aria-labelledby="targetH">
+    <div class="panel-head"><h2 id="targetH">Set Target</h2><span>CENTRE CONSOLE</span></div>
+    <div class="panel-body">
+      <form id="targetForm">
+        <div class="field">
+          <label for="cfgServerName">Server name</label>
+          <input id="cfgServerName" value="PowellServer" autocomplete="off" spellcheck="false" placeholder="e.g. PowellServer" />
+          <p>Relabels the main viewscreen, the services list, and every PowerShell call below.</p>
+        </div>
+        <div class="field">
+          <label for="cfgHost">IP address / hostname</label>
+          <input id="cfgHost" value="POWELLSERVER" autocomplete="off" spellcheck="false" placeholder="e.g. 192.168.1.50 or powellserver.local" inputmode="url" />
+          <p>The ping field aims at this address. A name, a LAN IP, or a public host all work — type it the way you'd type it in <span style="font-family:var(--mono)">Test-Connection</span>.</p>
+        </div>
+        <div class="apply-row">
+          <button class="btn primary" type="submit" style="flex:1;justify-content:center">Apply / Update Target →</button>
+        </div>
+      </form>
+      <div class="target-summary" id="targetSummary" aria-live="polite"></div>
+      <div class="presets" aria-label="Quick targets">
+        <button class="chip" type="button" data-preset-name="PowellServer" data-preset-host="POWELLSERVER">PowellServer</button>
+        <button class="chip" type="button" data-preset-name="Gateway" data-preset-host="192.168.1.1">Gateway · 192.168.1.1</button>
+        <button class="chip" type="button" data-preset-name="Cloudflare DNS" data-preset-host="1.1.1.1">1.1.1.1</button>
+        <button class="chip" type="button" data-preset-name="Google DNS" data-preset-host="8.8.8.8">8.8.8.8</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- 2. POWERSHELL DESK -->
+  <section class="panel ps" aria-labelledby="psH">
+    <div class="panel-head"><h2 class="cyan" id="psH">PowerShell Desk</h2><span id="psTargetLabel">→ POWELLSERVER</span></div>
+    <div class="panel-body">
+      <div class="ps-actions" role="group" aria-label="PowerShell calls">
+        <button class="ps-btn" type="button" data-ps="services">Get-Service → <span data-target-name>PowellServer</span></button>
+        <button class="ps-btn" type="button" data-ps="testconn">Test-Connection <span data-target-host>POWELLSERVER</span></button>
+        <button class="ps-btn" type="button" data-ps="events">Get-EventLog · System</button>
+        <button class="ps-btn" type="button" data-ps="process">Get-Process · Top CPU</button>
+        <button class="ps-btn" type="button" data-ps="disk">Get-Volume · Health</button>
+        <button class="ps-btn danger" type="button" data-ps="restart">Restart-Service W3SVC</button>
+      </div>
+      <div class="terminal">
+        <div class="term-bar"><span>Windows PowerShell — Administrator</span><span>PS 5.1</span></div>
+        <pre class="term-out" id="termOut" aria-live="polite"></pre>
+        <form class="term-input-row" id="termForm">
+          <span id="psPrompt">PS C:\&gt;</span>
+          <input id="termInput" autocomplete="off" spellcheck="false" placeholder="type a command — try: help" aria-label="PowerShell command input" />
+        </form>
+      </div>
+      <p style="font-size:12px;color:var(--muted);line-height:1.55;margin:10px 0 0">Mock desk: the calls are simulated against the target above, the way they'd run over the VPN via <span style="font-family:var(--mono)">Invoke-Command</span> / WinRM. Nothing here touches a real server.</p>
+    </div>
+  </section>
+
+  <!-- 3. PING FIELD -->
+  <section class="panel" aria-labelledby="pingH">
+    <div class="panel-head"><h2 class="green" id="pingH">Ping Field</h2><span id="pingState">READY</span></div>
+    <div class="panel-body">
+      <table class="ping-table" aria-label="Ping results">
+        <thead><tr><th>Host</th><th>Round-trip</th><th>Status</th></tr></thead>
+        <tbody id="pingBody"></tbody>
+      </table>
+      <div class="ping-actions">
+        <button class="btn primary" id="runPing" type="button" style="flex:1;justify-content:center">▶ Run Ping Field</button>
+        <button class="btn" id="pingTargetOnly" type="button">Ping target only</button>
+      </div>
+      <p class="ping-note">Real measurement, from this browser: each host is fetched 3× and the fastest round-trip is shown. Private LAN addresses and plain IPs often refuse a browser fetch — those read as <b style="color:var(--red)">UNREACHABLE FROM BROWSER</b>, which tells you about the browser, not the box. Public hosts (1.1.1.1, 8.8.8.8, any hostname) give a true number.</p>
+    </div>
+  </section>
+</main>
+
+<!-- ================= POWELLTEC TOOLS DECK ================= -->
+<div class="deck-wrap">
+  <section class="deck" aria-labelledby="deckH">
+    <div class="deck-head">
+      <div>
+        <h2 id="deckH">POWELLTEC <span>TOOLS DECK</span></h2>
+        <p>The real PowellTec IT Support Tools — 26 tools, one shared PowerShell execution core, shipped as a .NET 9 / Avalonia desktop app and as the ASP.NET Core PowellTecRelay service. This deck is a new front end to that same toolset: every button composes the tool's actual PowerShell for the target above, and with a relay connected it runs for real.</p>
+      </div>
+      <span class="deck-target" id="deckTarget">TARGET → POWELLSERVER</span>
+    </div>
+
+    <div class="relay-bar">
+      <div class="field">
+        <label for="relayUrl">PowellTecRelay base URL — optional</label>
+        <input id="relayUrl" placeholder="e.g. http://192.168.1.50:5000" autocomplete="off" spellcheck="false" inputmode="url" />
+      </div>
+      <div class="field">
+        <label for="relayKey">Relay API key</label>
+        <input id="relayKey" type="password" placeholder="Sent as X-Api-Key header" autocomplete="off" />
+      </div>
+      <button class="btn" id="relayTest" type="button">Test relay · GET /ping</button>
+    </div>
+    <div class="relay-status" id="relayStatus">RELAY: <b>NOT CONNECTED</b> — buttons compose commands only. Enter a relay URL and Run sends a real <b>POST /run</b> to it. The key is used for this session only and is never stored.</div>
+
+    <div class="filter-row">
+      <input id="toolFilter" type="search" placeholder="Filter tools — try: disk, dns, user, firewall…" aria-label="Filter PowellTec tools" />
+    </div>
+
+    <div class="deck-grid">
+      <div class="tool-groups" id="toolGroups" aria-label="PowellTec tool groups"></div>
+
+      <div class="tool-detail" aria-live="polite">
+        <span class="tgroup" id="tdGroup">Select a tool</span>
+        <h3 id="tdName">No tool selected</h3>
+        <p class="tdesc" id="tdDesc">Pick any tool on the left. Read-only tools compose their PowerShell immediately. Manage tools — the ones that change accounts — ask for an explicit confirmation first, and only then compose or send anything.</p>
+        <div id="tdParams"></div>
+        <div id="tdConfirm"></div>
+        <pre class="cmd-preview" id="tdCmd">— the composed PowerShell command will appear here —</pre>
+        <div class="deck-actions">
+          <button class="btn primary" id="tdRun" type="button" disabled>▶ Run tool</button>
+          <button class="btn" id="tdCopy" type="button" disabled>Copy command</button>
+          <button class="btn ghost" id="tdAlsoPs" type="button" disabled>Send to PowerShell desk ↑</button>
+        </div>
+        <pre class="deck-out" id="deckOut">PowellTec deck ready. Target follows the centre console above — rename the server or change the IP and every tool here re-aims with it.</pre>
+      </div>
+    </div>
+  </section>
+</div>
+
+<footer>
+  <span>Concept mock-up in the spirit of Tonight's Sky VR: the engine stays the truth — the room is just where you stand to read it.</span>
+  <span>Built for the desk first. Headset optional, never required.</span>
+</footer>
+
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+(function(){
+  "use strict";
+  var state = { name: "PowellServer", host: "POWELLSERVER" };
+
+  var $ = function(s, r){ return (r||document).querySelector(s); };
+  var $$ = function(s, r){ return Array.prototype.slice.call((r||document).querySelectorAll(s)); };
+
+  /* ---------- Clock ---------- */
+  function tickClock(){
+    try{
+      var d = new Date();
+      $("#clock").textContent = d.toLocaleTimeString("en-US",{hour12:false}) + " LOCAL";
+    }catch(e){}
+  }
+  tickClock(); setInterval(tickClock, 1000);
+
+  /* ---------- Toast ---------- */
+  var toastTimer=null;
+  function toast(msg){
+    var t=$("#toast"); t.textContent=msg; t.classList.add("show");
+    clearTimeout(toastTimer); toastTimer=setTimeout(function(){t.classList.remove("show");}, 3200);
+  }
+
+  /* ---------- Target handling ---------- */
+  function cleanHost(h){
+    h = (h||"").trim();
+    h = h.replace(/^https?:\/\//i,"").replace(/\/.*$/,"");
+    return h || "POWELLSERVER";
+  }
+  function renderTarget(){
+    var name = state.name, host = state.host;
+    $$("[data-target-name]").forEach(function(el){ el.textContent = name; });
+    $$("[data-target-host]").forEach(function(el){ el.textContent = host; });
+    $("#vsHost").textContent = host;
+    $("#deskTarget").textContent = "NOW TARGETING: " + host + "  ·  " + name.toUpperCase();
+    $("#psTargetLabel").textContent = "→ " + host;
+    if($("#vsServerName").value !== name) $("#vsServerName").value = name;
+    if($("#cfgServerName").value !== name) $("#cfgServerName").value = name;
+    if($("#cfgHost").value !== host) $("#cfgHost").value = host;
+    $("#targetSummary").innerHTML =
+      "VIEWSCREEN&nbsp; <b>" + escapeHtml(name) + "</b><br>" +
+      "PING TARGET&nbsp; <b>" + escapeHtml(host) + "</b><br>" +
+      "PS REMOTING&nbsp; <b>Invoke-Command -ComputerName " + escapeHtml(host) + "</b>";
+    renderPingRows();
+    if(window.__deckTargetChanged) window.__deckTargetChanged();
+  }
+  function escapeHtml(s){ return String(s).replace(/[&<>"']/g, function(c){ return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]; }); }
+
+  function applyTarget(name, host, silent){
+    state.name = (name||"").trim() || "PowellServer";
+    state.host = cleanHost(host).toUpperCase() === (name||"").trim().toUpperCase() && false ? cleanHost(host) : cleanHost(host);
+    // Keep host exactly as typed (case preserved for hostnames, display upper in some spots via text)
+    state.host = cleanHost(host);
+    renderTarget();
+    termPrint("", "— Target set: " + state.name + " (" + state.host + "). PowerShell desk and ping field retargeted. —");
+    if(!silent) toast("Target updated → " + state.name + " · " + state.host);
+  }
+
+  $("#targetForm").addEventListener("submit", function(e){
+    e.preventDefault();
+    applyTarget($("#cfgServerName").value, $("#cfgHost").value, false);
+  });
+
+  // Viewscreen name is itself editable — sync on change/Enter
+  $("#vsServerName").addEventListener("change", function(){
+    applyTarget(this.value, state.host, false);
+  });
+  $("#vsServerName").addEventListener("keydown", function(e){ if(e.key==="Enter"){ e.preventDefault(); this.blur(); } });
+
+  $$("[data-preset-host]").forEach(function(btn){
+    btn.addEventListener("click", function(){
+      applyTarget(btn.getAttribute("data-preset-name"), btn.getAttribute("data-preset-host"), false);
+    });
+  });
+
+  /* ---------- PowerShell desk (simulated) ---------- */
+  var term = $("#termOut");
+  function termPrint(cmd, out){
+    var html = "";
+    if(cmd) html += '<span class="cmd">PS C:\\&gt; ' + escapeHtml(cmd) + '</span>\n';
+    if(out) html += escapeHtml(out) + "\n\n";
+    term.innerHTML += html;
+    term.scrollTop = term.scrollHeight;
+  }
+  function nowT(){ return new Date().toLocaleTimeString("en-US",{hour12:false}); }
+
+  var psCommands = {
+    services: function(){
+      var c = "Get-Service -ComputerName " + state.host + " | Where-Object Status -eq Running";
+      var o = "Status  Name               DisplayName\n------  ----               -----------\nRunning W3SVC              World Wide Web Publishing Service\nRunning LanmanServer       Server (file shares)\nRunning MuseSync           AI-Delivery Sync — " + state.name + "\nRunning WinRM              Windows Remote Management\n\n[4 running services returned from " + state.host + " at " + nowT() + "]";
+      return [c,o];
+    },
+    testconn: function(){
+      var c = "Test-Connection -ComputerName " + state.host + " -Count 4";
+      var lines = [1,2,3,4].map(function(i){ return "Reply from " + state.host + ": bytes=32 time=" + (2+Math.floor(Math.random()*14)) + "ms TTL=128"; }).join("\n");
+      var o = lines + "\n\nPing statistics for " + state.host + ":\n    Packets: Sent = 4, Received = 4, Lost = 0 (0% loss)";
+      return [c,o];
+    },
+    events: function(){
+      var c = "Get-EventLog -ComputerName " + state.host + " -LogName System -Newest 5";
+      var o = "Index Time          EntryType Source          Message\n----- ----          --------- ------          -------\n 9042 " + nowT() + "  Information Service Control IIS app pool recycled cleanly\n 9041 " + nowT() + "  Warning     Disk            Disk queue length above threshold (A2)\n 9040 " + nowT() + "  Information Backup          Backup completed, 0 errors";
+      return [c,o];
+    },
+    process: function(){
+      var c = "Get-Process -ComputerName " + state.host + " | Sort-Object CPU -Descending | Select -First 5";
+      var o = "Handles  NPM(K)   PM(K)   CPU(s)   Id ProcessName\n-------  ------   -----   ------   -- -----------\n  1,204      84  412,880   1,842.4 4020 w3wp\n    642      41  188,204     611.9 1184 powershell\n    388      22   96,112     204.3  908 svchost";
+      return [c,o];
+    },
+    disk: function(){
+      var c = "Get-Volume -CimSession " + state.host + " | Format-Table DriveLetter, HealthStatus, SizeRemaining";
+      var o = "DriveLetter HealthStatus SizeRemaining Size\n----------- ------------ ------------- ----\nC           Healthy           118.4 GB  447 GB\nD           Healthy           812.0 GB  1.8 TB\nZ           Healthy             2.1 TB  4.0 TB\n\nC: at 74% — the A2 warning on the viewscreen. Watch it, don't panic.";
+      return [c,o];
+    },
+    restart: function(){
+      var c = "Restart-Service -InputObject (Get-Service -ComputerName " + state.host + " -Name W3SVC) -Verbose";
+      var o = "VERBOSE: Performing the operation \"Restart-Service\" on target \"" + state.name + " (W3SVC)\".\nVERBOSE: Waiting for service 'World Wide Web Publishing Service (W3SVC)' to stop...\nVERBOSE: Waiting for service 'World Wide Web Publishing Service (W3SVC)' to start...\n\nW3SVC is Running again on " + state.host + ". Sites responding. Night staff owes you a coffee.";
+      return [c,o];
+    }
+  };
+
+  $$("[data-ps]").forEach(function(btn){
+    btn.addEventListener("click", function(){
+      var fn = psCommands[btn.getAttribute("data-ps")];
+      if(fn){ var r = fn(); termPrint(r[0], r[1]); }
+    });
+  });
+
+  $("#termForm").addEventListener("submit", function(e){
+    e.preventDefault();
+    var v = $("#termInput").value.trim();
+    $("#termInput").value = "";
+    if(!v) return;
+    var low = v.toLowerCase();
+    if(low === "help"){
+      termPrint(v, "Mock desk commands — click a button above, or try:\n  services   → Get-Service on the target\n  ping       → Test-Connection to the target\n  disk       → Get-Volume health\n  clear      → clear this console");
+    } else if(low === "clear"){ term.innerHTML=""; termPrint("", "Console cleared. Target: " + state.name + " (" + state.host + ")"); }
+    else if(low.indexOf("ping")===0 || low.indexOf("test-connection")===0){ var r=psCommands.testconn(); termPrint(r[0], r[1]); }
+    else if(low.indexOf("services")===0 || low.indexOf("get-service")===0){ var r2=psCommands.services(); termPrint(r2[0], r2[1]); }
+    else if(low.indexOf("disk")===0 || low.indexOf("get-volume")===0){ var r3=psCommands.disk(); termPrint(r3[0], r3[1]); }
+    else { termPrint(v, "Simulated: '" + v + "' would run against " + state.host + " over WinRM in the real room. In this mock-up, use the command buttons above — they show the shape of the output."); }
+  });
+
+  termPrint("", "Windows PowerShell — mock desk for " + state.name + "\nType 'help' or click a call above. Everything is aimed at the target on the centre console.");
+  var boot = psCommands.services(); termPrint(boot[0], boot[1]);
+
+  /* ---------- Ping field (real browser measurement) ---------- */
+  var presets = [
+    { label: "Target", dynamic: true },
+    { label: "Gateway", host: "192.168.1.1" },
+    { label: "Cloudflare DNS", host: "1.1.1.1" },
+    { label: "Google DNS", host: "8.8.8.8" },
+    { label: "Cloudflare (web)", host: "cloudflare.com" }
+  ];
+  var pingResults = {}; // host -> {ms, status}
+
+  function currentHosts(){
+    var list = presets.map(function(p){
+      if(p.dynamic) return { label: state.name + " — target", host: state.host, dynamic:true };
+      return { label: p.label, host: p.host };
+    });
+    // De-dupe if target equals a preset host
+    var seen={}, out=[];
+    list.forEach(function(item){
+      var k=item.host.toLowerCase();
+      if(seen[k] && !item.dynamic) return;
+      if(seen[k] && item.dynamic){ out[0]=item; return; }
+      seen[k]=true; out.push(item);
+    });
+    return out;
+  }
+
+  function renderPingRows(){
+    var hosts = currentHosts();
+    var tbody = $("#pingBody");
+    tbody.innerHTML = hosts.map(function(item, idx){
+      var r = pingResults[item.host.toLowerCase()];
+      var msHtml = r ? ('<span class="ms ' + (r.ok ? (r.ms<80?'good':(r.ms<250?'mid':'bad')) : 'bad') + '">' + (r.ok ? r.ms + ' ms' : '—') + '</span>')
+                     : '<span class="ms idle">— ms</span>';
+      var status = r ? (r.ok ? '<span style="color:var(--green)">● REACHABLE</span>' : '<span style="color:var(--red)">● UNREACHABLE FROM BROWSER</span>')
+                     : '<span style="color:var(--muted)">○ NOT RUN</span>';
+      return '<tr><td><div class="host">' + escapeHtml(item.host) + '</div><div class="label">' + escapeHtml(item.label) + '</div></td><td>' + msHtml + '</td><td style="font-family:var(--mono);font-size:11px;white-space:nowrap">' + status + '</td></tr>';
+    }).join("");
+  }
+
+  function fetchOnce(host){
+    return new Promise(function(resolve){
+      var ctrl = ("AbortController" in window) ? new AbortController() : null;
+      var timer = ctrl ? setTimeout(function(){ ctrl.abort(); }, 4000) : null;
+      var url = "https://" + host + "/?_ping=" + Date.now() + Math.random();
+      var start = performance.now();
+      fetch(url, { mode:"no-cors", cache:"no-store", signal: ctrl ? ctrl.signal : undefined })
+        .then(function(){ if(timer) clearTimeout(timer); resolve({ ok:true, ms: Math.round(performance.now()-start) }); })
+        .catch(function(){ if(timer) clearTimeout(timer); resolve({ ok:false, ms: Math.round(performance.now()-start) }); });
+    });
+  }
+
+  function pingHost(host){
+    // 3 attempts, keep fastest success; if none succeed, mark unreachable
+    var attempts = [fetchOnce(host), ]; // sequential below for accuracy
+    return fetchOnce(host).then(function(r1){
+      if(!r1.ok) return r1;
+      return fetchOnce(host).then(function(r2){
+        var best = r2.ok ? Math.min(r1.ms, r2.ms) : r1.ms;
+        return fetchOnce(host).then(function(r3){
+          if(r3.ok) best = Math.min(best, r3.ms);
+          return { ok:true, ms: best };
+        });
+      });
+    });
+  }
+
+  var pingRunning = false;
+  function runPing(onlyTarget){
+    if(pingRunning) return;
+    pingRunning = true;
+    $("#pingState").textContent = "PINGING…";
+    $("#runPing").disabled = true; $("#pingTargetOnly").disabled = true;
+    var hosts = currentHosts();
+    if(onlyTarget) hosts = hosts.filter(function(h){ return h.dynamic; });
+    var chain = Promise.resolve();
+    hosts.forEach(function(item){
+      chain = chain.then(function(){
+        return pingHost(item.host).then(function(res){
+          pingResults[item.host.toLowerCase()] = res;
+          renderPingRows();
+        });
+      });
+    });
+    chain.then(function(){
+      pingRunning = false;
+      $("#pingState").textContent = "DONE · " + nowT();
+      $("#runPing").disabled = false; $("#pingTargetOnly").disabled = false;
+      var t = pingResults[state.host.toLowerCase()];
+      if(t) toast(t.ok ? (state.name + " answered in " + t.ms + " ms") : (state.host + " unreachable from this browser"));
+    });
+  }
+  $("#runPing").addEventListener("click", function(){ runPing(false); });
+  $("#pingTargetOnly").addEventListener("click", function(){ runPing(true); });
+
+  /* ---------- Room extras ---------- */
+  $("#vrToggle").addEventListener("click", function(){
+    document.body.classList.toggle("vr");
+    var on = document.body.classList.contains("vr");
+    this.textContent = on ? "◉ Exit headset view" : "◉ Headset view";
+    toast(on ? "Headset view: room widened. On a Quest, open this page in the browser and go full-screen." : "Back to desk view.");
+    if(on && document.documentElement.requestFullscreen){ /* user-gesture fullscreen attempt is optional; don't force */ }
+  });
+  $("#calmBtn").addEventListener("click", function(){
+    $("#vsBadge").className = "status-badge";
+    $("#vsBadge").innerHTML = '<span class="dot"></span> OPERATIONAL — ALERTS ACK\'D';
+    toast("Alerts acknowledged. Disk queue on A2 stays on watch.");
+  });
+
+  // Gentle parallax on the room (desktop, pointer only)
+  var room = $("#room");
+  if(window.matchMedia && window.matchMedia("(pointer:fine)").matches){
+    document.addEventListener("mousemove", function(e){
+      if(window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+      var x = (e.clientX / window.innerWidth - .5) * 4;
+      var y = (e.clientY / window.innerHeight - .5) * 2;
+      room.style.transform = "perspective(1400px) rotateY(" + x + "deg) rotateX(" + (-y) + "deg)";
+    });
+  }
+
+  // Live-ish meter drift
+  setInterval(function(){
+    function drift(id, vid, base, spread){
+      var v = Math.max(4, Math.min(96, base + Math.round((Math.random()-.5)*spread)));
+      var bar = $("#"+id); if(!bar) return;
+      bar.style.width = v + "%"; $("#"+vid).textContent = v + "%";
+      bar.className = v > 85 ? "r" : (v > 65 ? "a" : "g");
+      if(id==="mNet") bar.className = "g";
+      if(id==="mMem") bar.className = "";
+    }
+    drift("mCpu","mCpuV",23,18); drift("mMem","mMemV",61,8); drift("mDisk","mDiskV",74,2); drift("mNet","mNetV",38,30);
+  }, 4000);
+
+  /* ================= POWELLTEC TOOLS DECK =================
+     Real toolset from PowellTec IT Support Tools (ToolsAvaloniaApp
+     MainViewModel.BuildTools). Remote tools wrap in Invoke-Command
+     -ComputerName '<target>' exactly as the desktop app's Wrap() does.
+     Relay execution matches PowellTecRelay/Program.cs:
+       POST {relay}/run   header X-Api-Key   body { "script": "..." }
+       -> { output, success }                                        */
+  function psEsc(v){ return String(v||"").replace(/'/g,"''"); }
+  function wrapCmd(inner){
+    return "Invoke-Command -ComputerName '" + psEsc(state.host) + "' -ScriptBlock {\n" + inner + "\n}";
+  }
+  function paramVals(){
+    var o={};
+    $$("#tdParams input, #tdParams select").forEach(function(el){ o[el.getAttribute("data-param")] = el.value; });
+    return o;
+  }
+
+  var TOOLS = [
+    /* ---------- SYSTEM ---------- */
+    {id:"sysinfo", group:"System", name:"System Info", desc:"OS version, uptime, RAM, hardware model, and BIOS version — from the real PowellTec script (Win32_OperatingSystem / ComputerSystem / BIOS).", build:function(){ return wrapCmd("$os   = Get-CimInstance Win32_OperatingSystem\n$cs   = Get-CimInstance Win32_ComputerSystem\n$bios = Get-CimInstance Win32_BIOS\n[PSCustomObject]@{\n    ComputerName = $env:COMPUTERNAME\n    OS           = $os.Caption\n    Version      = $os.Version\n    Architecture = $os.OSArchitecture\n    LastBoot     = $os.LastBootUpTime\n    Uptime       = ((Get-Date) - $os.LastBootUpTime).ToString('d\\d\\ h\\h\\ m\\m')\n    RAM_GB       = [math]::Round($cs.TotalPhysicalMemory/1GB,2)\n    Manufacturer = $cs.Manufacturer\n    Model        = $cs.Model\n    BIOSVersion  = $bios.SMBIOSBIOSVersion\n} | Format-List | Out-String -Width 220"); }},
+    {id:"services", group:"System", name:"Services", desc:"All Windows services with current status and start type.", build:function(){ return wrapCmd("Get-Service | Sort-Object Status, DisplayName |\nSelect-Object Name, DisplayName, Status, StartType |\nFormat-Table -AutoSize | Out-String -Width 220"); }},
+    {id:"processes", group:"System", name:"Processes", desc:"Top 50 running processes sorted by CPU usage, with memory in MB.", build:function(){ return wrapCmd("Get-Process | Sort-Object CPU -Descending | Select-Object -First 50 |\nSelect-Object Name, Id,\n    @{N='CPU';E={[math]::Round($_.CPU,1)}},\n    @{N='Mem MB';E={[math]::Round($_.WorkingSet/1MB,1)}} |\nFormat-Table -AutoSize | Out-String -Width 220"); }},
+    {id:"diskspace", group:"System", name:"Disk Space", desc:"Used, free, and total space for all filesystem drives.", build:function(){ return wrapCmd("Get-PSDrive -PSProvider FileSystem |\nSelect-Object Name,\n    @{N='Used GB';E={[math]::Round($_.Used/1GB,2)}},\n    @{N='Free GB';E={[math]::Round($_.Free/1GB,2)}},\n    @{N='Total GB';E={[math]::Round(($_.Used+$_.Free)/1GB,2)}},\n    @{N='% Free';E={if(($_.Used+$_.Free) -gt 0){[math]::Round($_.Free/($_.Used+$_.Free)*100,1)}else{0}}} |\nFormat-Table -AutoSize | Out-String -Width 220"); }},
+    {id:"eventlog", group:"System", name:"Event Log", desc:"Last 50 system errors and warnings, newest first.", build:function(){ return wrapCmd("Get-EventLog -LogName System -EntryType Error,Warning -Newest 50 |\nSelect-Object TimeGenerated, EntryType, Source, EventID,\n    @{N='Message';E={$_.Message.Substring(0,[Math]::Min(80,$_.Message.Length))}} |\nFormat-Table -AutoSize -Wrap | Out-String -Width 320"); }},
+    {id:"apps", group:"System", name:"Installed Apps", desc:"All installed applications from the registry (both uninstall hives), sorted by name.", build:function(){ return wrapCmd("Get-ItemProperty 'HKLM:\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\*',\n    'HKLM:\\Software\\Wow6432Node\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\*' |\nWhere-Object { $_.DisplayName } |\nSelect-Object DisplayName, DisplayVersion, Publisher |\nSort-Object DisplayName |\nFormat-Table -AutoSize | Out-String -Width 220"); }},
+    {id:"tasks", group:"System", name:"Scheduled Tasks", desc:"All enabled scheduled tasks with path and current state.", build:function(){ return wrapCmd("Get-ScheduledTask | Where-Object State -ne 'Disabled' |\nSelect-Object TaskName, TaskPath, State |\nSort-Object TaskPath, TaskName |\nFormat-Table -AutoSize | Out-String -Width 220"); }},
+
+    /* ---------- NETWORK ---------- */
+    {id:"ipconfig", group:"Network", name:"IP Config", desc:"Network adapter IP addresses, gateways, and DNS servers (Get-NetIPConfiguration).", build:function(){ return wrapCmd("Get-NetIPConfiguration | ForEach-Object {\n    [PSCustomObject]@{\n        Adapter = $_.InterfaceAlias\n        IPv4    = ($_.IPv4Address.IPAddress) -join ', '\n        Gateway = ($_.IPv4DefaultGateway.NextHop) -join ', '\n        DNS     = ($_.DNSServer.ServerAddresses) -join ', '\n    }\n} | Format-Table -AutoSize -Wrap | Out-String -Width 220"); }},
+    {id:"adapters", group:"Network", name:"Adapters", desc:"Physical and virtual network adapters with link speed and MAC address.", build:function(){ return wrapCmd("Get-NetAdapter | Select-Object Name, InterfaceDescription, Status, LinkSpeed, MacAddress |\nFormat-Table -AutoSize | Out-String -Width 220"); }},
+    {id:"pingtool", group:"Network", name:"Ping", desc:"Test-Connection to the target, 4 echoes. With no relay connected, Run also fires this page's real browser ping field at the target and reports the measured round-trip.", build:function(){ return "Test-Connection -ComputerName '" + psEsc(state.host) + "' -Count 4 | Format-Table -AutoSize | Out-String -Width 220"; }},
+    {id:"traceroute", group:"Network", name:"Traceroute", desc:"Traces the network route to the target, addresses only (tracert -d), as in the desktop app.", build:function(){ return "tracert -d '" + psEsc(state.host) + "' | Out-String -Width 220"; }},
+    {id:"dns", group:"Network", name:"DNS", desc:"Resolves the target name to IP address and record type (Resolve-DnsName).", build:function(){ return "Resolve-DnsName '" + psEsc(state.host) + "' | Format-Table -AutoSize | Out-String -Width 220"; }},
+    {id:"netstat", group:"Network", name:"Open Connections", desc:"Active TCP connections and listening ports with owning process name.", build:function(){ return wrapCmd("Get-NetTCPConnection | Where-Object { $_.State -ne 'TimeWait' } |\nSelect-Object LocalAddress, LocalPort, RemoteAddress, RemotePort, State,\n    @{N='Process';E={(Get-Process -Id $_.OwningProcess -EA SilentlyContinue).Name}} |\nSort-Object State, LocalPort |\nFormat-Table -AutoSize | Out-String -Width 300"); }},
+    {id:"shares", group:"Network", name:"Network Shares", desc:"Shared folders configured on the target (Get-SmbShare).", build:function(){ return wrapCmd("Get-SmbShare | Select-Object Name, Path, Description, ScopeName |\nFormat-Table -AutoSize | Out-String -Width 220"); }},
+    {id:"wifi", group:"Network", name:"WiFi", desc:"Current wireless connection details, signal and channel, plus saved profiles (netsh wlan).", build:function(){ return wrapCmd("netsh wlan show interfaces | Out-String -Width 220\nnetsh wlan show profiles | Out-String -Width 220"); }},
+    {id:"dhcp", group:"Network", name:"DHCP Stats", desc:"DHCP server scope statistics. The target must be a DHCP server with the DHCP RSAT tools available.", build:function(){ return wrapCmd("Get-DhcpServerv4Statistics -ErrorAction Stop |\nSelect-Object TotalScopes, ScopesWithDelayOffer, TotalAddresses, InUse, Available, PercentageInUse |\nFormat-List | Out-String -Width 220"); }},
+    {id:"porttester", group:"Network", name:"Port Tester", desc:"Tests whether a specific TCP port is open on the target (Test-NetConnection -Port).", params:[{k:"port",label:"Port",ph:"e.g. 443",def:"443"}], build:function(p){ var port=parseInt(p.port,10); if(!(port>0&&port<65536)) return "# Enter a valid port (1-65535) above."; return "Test-NetConnection -ComputerName '" + psEsc(state.host) + "' -Port " + port + " -InformationLevel Detailed |\nSelect-Object ComputerName, RemotePort, TcpTestSucceeded, PingSucceeded, NameResolutionSucceeded |\nFormat-List | Out-String -Width 220"; }},
+
+    /* ---------- SECURITY ---------- */
+    {id:"localusers", group:"Security", name:"Local Users", desc:"Local user accounts with enabled state and last logon.", build:function(){ return wrapCmd("Get-LocalUser | Select-Object Name, Enabled, LastLogon, PasswordLastSet, Description |\nFormat-Table -AutoSize | Out-String -Width 220"); }},
+    {id:"localgroups", group:"Security", name:"Local Groups", desc:"Local security groups and their current members.", build:function(){ return wrapCmd("Get-LocalGroup | ForEach-Object {\n    $g = $_\n    $members = (Get-LocalGroupMember $g -ErrorAction SilentlyContinue |\n                Select-Object -ExpandProperty Name) -join ', '\n    [PSCustomObject]@{ Group=$g.Name; Members=$members }\n} | Format-Table -AutoSize -Wrap | Out-String -Width 300"); }},
+    {id:"firewall", group:"Security", name:"Firewall Rules", desc:"Firewall profile state plus the enabled inbound allow rules (Get-NetFirewallProfile / Get-NetFirewallRule).", build:function(){ return wrapCmd("Get-NetFirewallProfile |\nSelect-Object Name, Enabled, DefaultInboundAction, DefaultOutboundAction |\nFormat-Table -AutoSize | Out-String -Width 220\nGet-NetFirewallRule -Enabled True -Direction Inbound -Action Allow |\nSelect-Object DisplayName, Profile, Direction, Action |\nSort-Object DisplayName | Format-Table -AutoSize | Out-String -Width 220"); }},
+    {id:"sharedperms", group:"Security", name:"Shared Permissions", desc:"Who can reach each share, and at what level (Get-SmbShareAccess for every share).", build:function(){ return wrapCmd("Get-SmbShare | ForEach-Object {\n    $s = $_\n    Get-SmbShareAccess -Name $s.Name -ErrorAction SilentlyContinue | ForEach-Object {\n        [PSCustomObject]@{ Share=$s.Name; Account=$_.AccountName; Access=$_.AccessControlType; Rights=$_.AccessRight }\n    }\n} | Format-Table -AutoSize | Out-String -Width 220"); }},
+    {id:"bitlocker", group:"Security", name:"BitLocker Status", desc:"Encryption and protection state for every volume (Get-BitLockerVolume).", build:function(){ return wrapCmd("Get-BitLockerVolume |\nSelect-Object MountPoint, VolumeType, VolumeStatus, ProtectionStatus, EncryptionPercentage, EncryptionMethod |\nFormat-Table -AutoSize | Out-String -Width 220"); }},
+
+    /* ---------- MANAGE (state-changing — confirm first) ---------- */
+    {id:"createuser", group:"Manage", manage:true, name:"Create User", desc:"Creates a new local user account on the target. Mirrors the desktop app's Create Local User tool.", params:[{k:"user",label:"Username",ph:"new account name"},{k:"pass",label:"Password",ph:"initial password",type:"password"},{k:"full",label:"Full name (optional)",ph:"display name"}], build:function(p){ if(!p.user||!p.pass) return "# Enter at least a Username and Password above."; var inner="$pw = ConvertTo-SecureString '" + psEsc(p.pass) + "' -AsPlainText -Force\n$params = @{ Name='" + psEsc(p.user) + "'; Password=$pw; PasswordNeverExpires=$true }"; if(p.full) inner+="\n$params['FullName'] = '" + psEsc(p.full) + "'"; inner+="\nNew-LocalUser @params -ErrorAction Stop\nWrite-Host \"SUCCESS: Local user '" + psEsc(p.user) + "' created.\""; return wrapCmd(inner); }},
+    {id:"resetpw", group:"Manage", manage:true, name:"Reset Password", desc:"Sets a new password on an existing local account (Set-LocalUser).", params:[{k:"user",label:"Username",ph:"account to reset"},{k:"pass",label:"New password",ph:"new password",type:"password"}], build:function(p){ if(!p.user||!p.pass) return "# Enter a Username and a New password above."; return wrapCmd("$pw = ConvertTo-SecureString '" + psEsc(p.pass) + "' -AsPlainText -Force\nSet-LocalUser -Name '" + psEsc(p.user) + "' -Password $pw -ErrorAction Stop\nWrite-Host \"SUCCESS: Password reset for '" + psEsc(p.user) + "'.\""); }},
+    {id:"addtogroup", group:"Manage", manage:true, name:"Add to Group", desc:"Adds a local or domain user to a local group (Add-LocalGroupMember).", params:[{k:"grp",label:"Group name",ph:"e.g. Administrators"},{k:"user",label:"Username",ph:"DOMAIN\\user  or  localuser"}], build:function(p){ if(!p.grp||!p.user) return "# Enter both a Group name and a Username above."; return wrapCmd("Add-LocalGroupMember -Group '" + psEsc(p.grp) + "' -Member '" + psEsc(p.user) + "' -ErrorAction Stop\nWrite-Host \"SUCCESS: '" + psEsc(p.user) + "' added to '" + psEsc(p.grp) + "'.\""); }},
+    {id:"enableuser", group:"Manage", manage:true, name:"Enable / Disable User", desc:"Enables or disables a local account (Enable-LocalUser / Disable-LocalUser).", params:[{k:"user",label:"Username",ph:"account name"},{k:"act",label:"Action",type:"select",options:["Enable","Disable"]}], build:function(p){ if(!p.user) return "# Enter a Username above."; var verb=(p.act==="Disable")?"Disable-LocalUser":"Enable-LocalUser"; var past=(p.act==="Disable")?"disabled":"enabled"; return wrapCmd(verb + " -Name '" + psEsc(p.user) + "' -ErrorAction Stop\nWrite-Host \"SUCCESS: '" + psEsc(p.user) + "' " + past + ".\""); }},
+
+    /* ---------- FILES ---------- */
+    {id:"copyfile", group:"Files", name:"Copy File", desc:"Copies a file from source to destination (Copy-Item). Use full UNC paths for remote machines — the relay itself pushes uploads over UNC, per PowellTecRelay.", params:[{k:"src",label:"Source",ph:"C:\\path\\file.txt  or  \\\\server\\share\\file"},{k:"dst",label:"Destination",ph:"C:\\dest\\folder\\  or  \\\\server\\share\\"}], build:function(p){ if(!p.src||!p.dst) return "# Enter Source and Destination paths above."; return "$src = '" + psEsc(p.src) + "'\n$dst = '" + psEsc(p.dst) + "'\nWrite-Host \"Copying: $src\"\nWrite-Host \"     To: $dst\"\nCopy-Item -Path $src -Destination $dst -Force -ErrorAction Stop\n$size = (Get-Item $src -ErrorAction SilentlyContinue).Length\nWrite-Host \"Done. $([math]::Round($size/1KB,1)) KB copied.\""; }},
+    {id:"diskusage", group:"Files", name:"Disk Usage", desc:"Total size of a folder tree on the target, with the biggest subfolders first.", params:[{k:"path",label:"Folder path",ph:"e.g. C:\\",def:"C:\\"}], build:function(p){ var path=p.path||"C:\\"; return wrapCmd("$root = '" + psEsc(path) + "'\n$all = Get-ChildItem $root -Recurse -File -ErrorAction SilentlyContinue\n[PSCustomObject]@{ Path=$root; Files=$all.Count; SizeGB=[math]::Round(($all | Measure-Object Length -Sum).Sum/1GB,2) } | Format-List | Out-String -Width 220\n$all | Group-Object { Split-Path $_.FullName } | Sort-Object { ($_.Group | Measure-Object Length -Sum).Sum } -Descending | Select-Object -First 15 @{N='Folder';E={$_.Name}}, @{N='Size MB';E={[math]::Round(($_.Group | Measure-Object Length -Sum).Sum/1MB,1)}} | Format-Table -AutoSize | Out-String -Width 220"); }},
+    {id:"largefiles", group:"Files", name:"Find Large Files", desc:"The 25 largest files under a folder on the target.", params:[{k:"path",label:"Folder path",ph:"e.g. C:\\",def:"C:\\"}], build:function(p){ var path=p.path||"C:\\"; return wrapCmd("Get-ChildItem '" + psEsc(path) + "' -Recurse -File -ErrorAction SilentlyContinue |\nSort-Object Length -Descending | Select-Object -First 25 FullName,\n    @{N='Size MB';E={[math]::Round($_.Length/1MB,1)}}, LastWriteTime |\nFormat-Table -AutoSize | Out-String -Width 260"); }},
+    {id:"comparefolders", group:"Files", name:"Compare Folders", desc:"Diffs two folders by file name and size (Compare-Object) — the console form of the PowellTec Compare tool.", params:[{k:"a",label:"Folder A",ph:"e.g. C:\\Data\\A"},{k:"b",label:"Folder B",ph:"e.g. D:\\Data\\B"}], build:function(p){ if(!p.a||!p.b) return "# Enter Folder A and Folder B above."; return wrapCmd("$a = Get-ChildItem '" + psEsc(p.a) + "' -File -ErrorAction Stop | Select-Object Name, Length\n$b = Get-ChildItem '" + psEsc(p.b) + "' -File -ErrorAction Stop | Select-Object Name, Length\nCompare-Object $a $b -Property Name, Length |\nFormat-Table -AutoSize | Out-String -Width 220\nWrite-Host \"'<= ' = only in A · '=>' = only in B · no rows = folders match.\""); }}
+  ];
+
+  var GROUPS = ["System","Network","Security","Manage","Files"];
+  var currentTool = null, manageConfirmed = false;
+
+  function renderToolGroups(filter){
+    var host = $("#toolGroups");
+    host.innerHTML = "";
+    GROUPS.forEach(function(g){
+      var tools = TOOLS.filter(function(t){ return t.group===g && (!filter || t.name.toLowerCase().indexOf(filter)>-1); });
+      if(!tools.length) return;
+      var wrap = document.createElement("div"); wrap.className="tool-group";
+      var h = document.createElement("h3");
+      h.innerHTML = escapeHtml(g) + (g==="Manage" ? ' <span class="warn-tag">CHANGES STATE — CONFIRM FIRST</span>' : "") + " <em>" + tools.length + "</em>";
+      wrap.appendChild(h);
+      var btns = document.createElement("div"); btns.className="tool-btns";
+      tools.forEach(function(t){
+        var b=document.createElement("button"); b.type="button";
+        b.className="tool-btn" + (t.manage?" manage":"") + (currentTool&&currentTool.id===t.id?" active":"");
+        b.textContent=t.name;
+        b.addEventListener("click", function(){ selectTool(t.id); });
+        btns.appendChild(b);
+      });
+      wrap.appendChild(btns); host.appendChild(wrap);
+    });
+    if(!host.children.length) host.innerHTML = '<p style="color:var(--muted);font-size:13px;margin:0">No tool matches that filter.</p>';
+  }
+
+  function deckPrint(html){
+    var out=$("#deckOut"); out.innerHTML += (out.innerHTML?"\n":"") + html; out.scrollTop=out.scrollHeight;
+  }
+  function currentScript(){
+    if(!currentTool) return "";
+    return currentTool.build(paramVals());
+  }
+  function refreshPreview(){
+    if(!currentTool) return;
+    if(currentTool.manage && !manageConfirmed){
+      $("#tdCmd").textContent = "— locked until confirmed —\nThis tool changes state on " + state.host + ". Nothing is composed or sent until you confirm above.";
+      $("#tdRun").disabled = true; $("#tdCopy").disabled = true; $("#tdAlsoPs").disabled = true;
+      return;
+    }
+    var s = currentScript();
+    $("#tdCmd").textContent = s;
+    var ready = s.charAt(0) !== "#";
+    $("#tdRun").disabled = !ready; $("#tdCopy").disabled = !ready; $("#tdAlsoPs").disabled = !ready;
+  }
+  function selectTool(id){
+    currentTool = TOOLS.filter(function(t){return t.id===id;})[0] || null;
+    manageConfirmed = false;
+    renderToolGroups(($("#toolFilter").value||"").trim().toLowerCase());
+    if(!currentTool) return;
+    $("#tdGroup").textContent = currentTool.group + (currentTool.manage ? " · Manage — changes state" : " · PowellTec");
+    $("#tdName").textContent = currentTool.name;
+    $("#tdDesc").textContent = currentTool.desc + "  ·  Target: " + state.name + " (" + state.host + ")";
+    var ph = $("#tdParams"); ph.innerHTML="";
+    (currentTool.params||[]).forEach(function(p){
+      var f=document.createElement("div"); f.className="field";
+      var lab=document.createElement("label"); lab.textContent=p.label; f.appendChild(lab);
+      var inp;
+      if(p.type==="select"){
+        inp=document.createElement("select");
+        p.options.forEach(function(o){ var op=document.createElement("option"); op.value=o; op.textContent=o; inp.appendChild(op); });
+      } else {
+        inp=document.createElement("input"); inp.type=p.type||"text"; inp.placeholder=p.ph||""; if(p.def) inp.value=p.def;
+        inp.autocomplete="off"; inp.spellcheck=false;
+      }
+      inp.setAttribute("data-param", p.k);
+      inp.style.cssText="width:100%;background:#070d18;border:1px solid var(--line2);color:#fff;border-radius:9px;padding:10px 12px;font-family:var(--mono);font-size:14px";
+      inp.addEventListener("input", refreshPreview); inp.addEventListener("change", refreshPreview);
+      f.appendChild(inp); ph.appendChild(f);
+    });
+    var cb = $("#tdConfirm"); cb.innerHTML="";
+    if(currentTool.manage){
+      var box=document.createElement("div"); box.className="confirm-box";
+      box.innerHTML = "<p><b>State-changing tool.</b> “" + escapeHtml(currentTool.name) + "” will alter accounts on <b>" + escapeHtml(state.name) + " (" + escapeHtml(state.host) + ")</b>. Confirm before anything is composed or sent.</p>";
+      var row=document.createElement("div"); row.className="deck-actions";
+      var yes=document.createElement("button"); yes.type="button"; yes.className="btn primary"; yes.textContent="Confirm — I mean it, compose it";
+      var no=document.createElement("button"); no.type="button"; no.className="btn ghost"; no.textContent="Cancel";
+      yes.addEventListener("click", function(){
+        manageConfirmed = true; cb.innerHTML="";
+        deckPrint('<span class="cmd">CONFIRMED</span> ' + escapeHtml(currentTool.name) + " on " + escapeHtml(state.host) + " — command composed below.");
+        refreshPreview();
+      });
+      no.addEventListener("click", function(){ selectTool(currentTool.id); deckPrint('<span class="err">CANCELLED</span> ' + escapeHtml(currentTool.name) + " — nothing composed, nothing sent."); });
+      row.appendChild(yes); row.appendChild(no); box.appendChild(row); cb.appendChild(box);
+    }
+    refreshPreview();
+  }
+
+  $("#toolFilter").addEventListener("input", function(){ renderToolGroups(this.value.trim().toLowerCase()); });
+
+  function relayBase(){
+    var u = ($("#relayUrl").value||"").trim().replace(/\/+$/,"");
+    return u;
+  }
+  function setRelayStatus(html){ $("#relayStatus").innerHTML = "RELAY: " + html; }
+
+  $("#relayTest").addEventListener("click", function(){
+    var base = relayBase();
+    if(!base){ setRelayStatus("<b>NOT CONNECTED</b> — enter a relay base URL first."); toast("Enter a relay URL first."); return; }
+    setRelayStatus("TESTING <b>" + escapeHtml(base) + "/ping</b> …");
+    fetch(base + "/ping", { method:"GET", cache:"no-store" })
+      .then(function(r){ return r.text().then(function(t){ return {status:r.status, text:t}; }); })
+      .then(function(res){
+        setRelayStatus("<b>ANSWERED</b> — GET " + escapeHtml(base) + "/ping → HTTP " + res.status + " · " + escapeHtml(res.text.slice(0,120)));
+        deckPrint('<span class="ok">RELAY /ping</span> HTTP ' + res.status + " — " + escapeHtml(res.text.slice(0,200)));
+      })
+      .catch(function(err){
+        setRelayStatus("<b>NO ANSWER</b> — " + escapeHtml(base) + "/ping failed (" + escapeHtml(err.message) + "). Relay down, wrong URL, mixed-content or CORS — the browser reports the failure, not a guess.");
+        deckPrint('<span class="err">RELAY /ping FAILED</span> ' + escapeHtml(err.message) + " — no answer from " + escapeHtml(base) + ".");
+      });
+  });
+  $("#relayUrl").addEventListener("input", function(){
+    var base = relayBase();
+    setRelayStatus(base ? ("URL SET — <b>" + escapeHtml(base) + "</b>. Run on any tool sends a real POST /run. Use Test relay to check /ping first.") : "<b>NOT CONNECTED</b> — buttons compose commands only.");
+  });
+
+  $("#tdCopy").addEventListener("click", function(){
+    var s = currentScript();
+    function done(){ toast("Command copied — paste it into PowerShell on the target."); }
+    if(navigator.clipboard && navigator.clipboard.writeText){ navigator.clipboard.writeText(s).then(done, function(){ fallback(); }); } else fallback();
+    function fallback(){
+      var ta=document.createElement("textarea"); ta.value=s; document.body.appendChild(ta); ta.select();
+      try{ document.execCommand("copy"); done(); }catch(e){ toast("Copy failed — select the command text manually."); }
+      document.body.removeChild(ta);
+    }
+  });
+
+  $("#tdAlsoPs").addEventListener("click", function(){
+    var s = currentScript();
+    termPrint(s, "(composed by the PowellTec deck for " + state.host + " — the desk above is simulated, so this is shown, not executed)");
+    toast("Command sent to the PowerShell desk above.");
+  });
+
+  $("#tdRun").addEventListener("click", function(){
+    if(!currentTool) return;
+    if(currentTool.manage && !manageConfirmed){ deckPrint('<span class="err">BLOCKED</span> Confirm the Manage tool above first — nothing sent.'); return; }
+    var s = currentScript();
+    if(s.charAt(0)==="#"){ deckPrint('<span class="err">NOT READY</span> ' + escapeHtml(s)); return; }
+    var base = relayBase();
+    deckPrint('<span class="cmd">PS&gt; ' + escapeHtml(currentTool.name) + " → " + escapeHtml(state.host) + '</span>\n' + escapeHtml(s));
+    if(!base){
+      deckPrint('<span class="dim">NO RELAY CONNECTED — command composed only, NOT executed. A browser cannot run PowerShell on its own. Copy it, or enter a PowellTecRelay URL above and Run again to execute it for real.</span>');
+      if(currentTool.id==="pingtool"){
+        deckPrint('<span class="dim">Running the one check this browser CAN do itself — the real ping field measurement:</span>');
+        pingHost(state.host).then(function(res){
+          pingResults[state.host.toLowerCase()] = res; renderPingRows();
+          deckPrint(res.ok ? ('<span class="ok">BROWSER PING</span> ' + escapeHtml(state.host) + " answered — fastest round-trip " + res.ms + " ms (also in the Ping Field panel).") : ('<span class="err">BROWSER PING</span> ' + escapeHtml(state.host) + " unreachable from this browser — that is a browser limit, not a verdict on the box."));
+        });
+      }
+      return;
+    }
+    deckPrint('<span class="dim">POST ' + escapeHtml(base) + '/run …</span>');
+    $("#tdRun").disabled = true;
+    fetch(base + "/run", {
+      method:"POST",
+      headers:{ "Content-Type":"application/json", "X-Api-Key": $("#relayKey").value || "" },
+      body: JSON.stringify({ script: s })
+    }).then(function(r){
+      return r.text().then(function(t){ return {status:r.status, text:t}; });
+    }).then(function(res){
+      $("#tdRun").disabled = false;
+      var outText = res.text;
+      try{ var j = JSON.parse(res.text); if(j && (j.output!==undefined || j.Output!==undefined)) outText = (j.output!==undefined?j.output:j.Output); }catch(e){}
+      if(res.status===401){ deckPrint('<span class="err">RELAY 401 UNAUTHORIZED</span> — the relay rejected the API key. Nothing ran.'); return; }
+      if(res.status<200||res.status>=300){ deckPrint('<span class="err">RELAY HTTP ' + res.status + '</span>\n' + escapeHtml(outText.slice(0,2000))); return; }
+      deckPrint('<span class="ok">RELAY OUTPUT — ' + escapeHtml(currentTool.name) + " on " + escapeHtml(state.host) + '</span>\n' + escapeHtml(String(outText).slice(0,6000)));
+    }).catch(function(err){
+      $("#tdRun").disabled = false;
+      deckPrint('<span class="err">RELAY CALL FAILED</span> ' + escapeHtml(err.message) + " — no output was returned and nothing is claimed to have run. Usual causes: relay not running, wrong URL, the page is HTTPS but the relay is HTTP (mixed content), or CORS. The composed command above is still yours to copy and run by hand.");
+    });
+  });
+
+  window.__deckTargetChanged = function(){
+    $("#deckTarget").textContent = "TARGET → " + state.host + " · " + state.name.toUpperCase();
+    if(currentTool){
+      $("#tdDesc").textContent = currentTool.desc + "  ·  Target: " + state.name + " (" + state.host + ")";
+      refreshPreview();
+    }
+  };
+
+  renderToolGroups("");
+  renderTarget();
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,591 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PowellTec IT Support Tools</title>
+<link rel="manifest" href="manifest.json">
+<style>
+  :root {
+    --bg:       #0d1117;
+    --surface:  #161b22;
+    --border:   #30363d;
+    --navy:     #0c2340;
+    --navy2:    #1f3a5f;
+    --text:     #e6edf3;
+    --muted:    #8b949e;
+    --green:    #238636;
+    --green2:   #2ea043;
+    --blue:     #1f6feb;
+    --blue2:    #388bfd;
+    --red:      #da3633;
+    --purple:   #6e40c9;
+    --purple2:  #8957e5;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: var(--bg); color: var(--text); font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; font-size: 14px; height: 100dvh; display: flex; flex-direction: column; }
+
+  /* Creds bar */
+  #creds { background: var(--navy); border-bottom: 1px solid var(--navy2); padding: 8px 12px; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  #creds label { color: var(--muted); font-size: 12px; white-space: nowrap; }
+  #creds input { background: #0d1117; border: 1px solid var(--border); color: var(--text); padding: 4px 8px; border-radius: 4px; width: 160px; font-size: 13px; }
+  #creds input:focus { outline: none; border-color: var(--blue2); }
+  #btn-clear-creds { background: transparent; border: 1px solid var(--border); color: var(--muted); padding: 4px 10px; border-radius: 4px; cursor: pointer; font-size: 12px; }
+  #btn-clear-creds:hover { border-color: var(--text); color: var(--text); }
+  #relay-status { margin-left: auto; font-size: 12px; color: var(--muted); }
+  #relay-status.ok { color: var(--green2); }
+  #relay-status.err { color: var(--red); }
+
+  /* Menu bar */
+  #menubar { background: var(--surface); border-bottom: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; padding: 0 8px; flex-shrink: 0; flex-wrap: wrap; gap: 4px; }
+  #menu { display: flex; flex-wrap: wrap; }
+  .menu-btn { background: transparent; border: none; color: var(--text); padding: 10px 14px; cursor: pointer; font-size: 13px; }
+  .menu-btn:hover, .menu-btn.active { background: #21262d; }
+
+  /* Right-side buttons */
+  #right-btns { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; padding: 4px 0; }
+  #btn-kb  { background: #1a3a6b; color: #79c0ff; border: none; padding: 6px 14px; border-radius: 6px; cursor: pointer; font-size: 13px; font-weight: 600; }
+  #btn-kb:hover { background: #2d5fa8; }
+  #btn-rdp { background: var(--purple); color: #d2a8ff; border: none; padding: 6px 14px; border-radius: 6px; cursor: pointer; font-size: 13px; font-weight: 600; }
+  #btn-rdp:hover { background: var(--purple2); }
+  .ql-btn { background: #1a3a6b; color: #79c0ff; border: none; padding: 6px 14px; border-radius: 6px; cursor: pointer; font-size: 13px; font-weight: 600; }
+  .ql-btn:hover { background: #2d5fa8; }
+  .ql-btn.empty { background: #161b22; color: #484f58; cursor: default; pointer-events: none; }
+  #btn-support { background: transparent; border: 1px solid var(--border); color: var(--muted); padding: 5px 10px; border-radius: 6px; cursor: pointer; font-size: 14px; }
+  #btn-support:hover { border-color: var(--text); color: var(--text); }
+  #btn-help    { background: transparent; border: 1px solid var(--border); color: var(--muted); padding: 5px 10px; border-radius: 6px; cursor: pointer; font-size: 14px; }
+  #btn-help:hover { border-color: var(--text); color: var(--text); }
+  #btn-settings { background: transparent; border: 1px solid var(--border); color: var(--muted); padding: 5px 10px; border-radius: 6px; cursor: pointer; font-size: 14px; }
+  #btn-settings:hover { border-color: var(--text); color: var(--text); }
+
+  /* Dropdown */
+  #dropdown-overlay { display: none; position: fixed; top: 0; left: 0; right: 0; bottom: 0; z-index: 9999; }
+  #dropdown-overlay.open { display: block; }
+  #dropdown-menu { position: fixed; z-index: 10000; background: #fff; border: 1px solid #d0d7de; border-radius: 6px; min-width: 200px; box-shadow: 0 8px 24px rgba(0,0,0,.4); padding: 4px 0; }
+  #dropdown-menu a { display: block; padding: 8px 16px; color: #24292f; text-decoration: none; font-size: 13px; }
+  #dropdown-menu a:hover { background: #f6f8fa; }
+  #dropdown-menu hr { border: none; border-top: 1px solid #d0d7de; margin: 4px 0; }
+
+  /* Content area */
+  #content { flex: 1; display: flex; flex-direction: column; overflow: hidden; }
+
+  /* Welcome */
+  #welcome { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 24px; padding: 24px; }
+  #welcome h1 { font-size: 28px; font-weight: 600; color: var(--blue2); }
+  #welcome p { color: var(--muted); }
+  .cards { display: flex; flex-wrap: wrap; gap: 12px; justify-content: center; max-width: 900px; }
+  .card { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 16px 20px; width: 160px; cursor: pointer; }
+  .card h3 { font-size: 13px; font-weight: 600; margin-bottom: 6px; }
+  .card p { font-size: 11px; color: var(--muted); line-height: 1.5; }
+  .card.sys h3 { color: #58a6ff; } .card.net h3 { color: #3fb950; } .card.sec h3 { color: #f85149; } .card.mgr h3 { color: #bc8cff; } .card.fil h3 { color: #ffa657; }
+
+  /* Tool panel */
+  #toolpanel { flex: 1; display: flex; flex-direction: column; overflow: hidden; }
+  #toolheader { background: var(--surface); border-bottom: 1px solid var(--border); padding: 12px 16px; display: flex; align-items: center; justify-content: space-between; }
+  #toolheader h2 { font-size: 16px; font-weight: 600; }
+  #tooldesc { font-size: 12px; color: var(--muted); margin-top: 2px; }
+  #btn-run { background: var(--green); color: #fff; border: none; padding: 8px 20px; border-radius: 6px; cursor: pointer; font-size: 13px; font-weight: 600; min-width: 80px; }
+  #btn-run:hover { background: var(--green2); }
+  #btn-run:disabled { opacity: .5; cursor: not-allowed; }
+
+  /* Params */
+  #params { background: #0d1117; border-bottom: 1px solid var(--border); padding: 10px 16px; display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+  #params label { color: var(--muted); font-size: 12px; white-space: nowrap; }
+  #params input { background: var(--surface); border: 1px solid var(--border); color: var(--text); padding: 5px 10px; border-radius: 4px; min-width: 240px; font-size: 13px; }
+  #params input:focus { outline: none; border-color: var(--blue2); }
+
+  /* Output */
+  #output-wrap { flex: 1; overflow: auto; padding: 12px 16px; }
+  #output { font-family: 'Cascadia Code', 'Consolas', monospace; font-size: 12px; color: #79c0ff; white-space: pre-wrap; word-break: break-all; line-height: 1.6; }
+
+  /* Modal */
+  .modal-backdrop { display: none; position: fixed; inset: 0; background: rgba(0,0,0,.6); z-index: 20000; align-items: center; justify-content: center; }
+  .modal-backdrop.open { display: flex; }
+  .modal { background: #0d1117; border: 1px solid var(--border); border-radius: 8px; width: 520px; max-width: 96vw; max-height: 90vh; overflow-y: auto; padding: 24px; }
+  .modal h2 { font-size: 16px; font-weight: 600; color: var(--text); margin-bottom: 20px; }
+  .modal label { display: block; font-size: 12px; color: var(--muted); margin-bottom: 4px; margin-top: 12px; }
+  .modal input[type=text] { width: 100%; background: #161b22; border: 1px solid var(--border); color: var(--text); padding: 6px 10px; border-radius: 4px; font-size: 13px; }
+  .modal input[type=text]:focus { outline: none; border-color: var(--blue2); }
+  .modal input[type=checkbox] { margin-right: 6px; }
+  .field-row { display: grid; grid-template-columns: 1fr 2fr; gap: 8px; }
+  .field-row input { width: 100%; }
+  .modal-sep { border: none; border-top: 1px solid var(--border); margin: 16px 0; }
+  .modal-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 20px; }
+  .btn-save { background: var(--green); color: #fff; border: none; padding: 8px 20px; border-radius: 5px; cursor: pointer; font-size: 13px; }
+  .btn-save:hover { background: var(--green2); }
+  .btn-cancel { background: #21262d; color: var(--text); border: none; padding: 8px 20px; border-radius: 5px; cursor: pointer; font-size: 13px; }
+  .btn-cancel:hover { background: var(--border); }
+  .field-error { color: #f85149; font-size: 11px; margin-top: 2px; min-height: 14px; }
+
+  /* RDP dialog */
+  #rdp-backdrop { display: none; position: fixed; inset: 0; background: rgba(0,0,0,.6); z-index: 20000; align-items: center; justify-content: center; }
+  #rdp-backdrop.open { display: flex; }
+  #rdp-modal { background: #0d1117; border: 1px solid var(--border); border-radius: 8px; width: 380px; padding: 24px; }
+  #rdp-modal h2 { font-size: 15px; font-weight: 600; color: #d2a8ff; margin-bottom: 16px; }
+  #rdp-host { width: 100%; background: #161b22; border: 1px solid var(--border); color: var(--text); padding: 6px 10px; border-radius: 4px; font-size: 13px; margin-top: 4px; }
+  #rdp-host:focus { outline: none; border-color: var(--purple2); }
+
+  .hidden { display: none !important; }
+</style>
+</head>
+<body>
+
+<!-- Credentials bar -->
+<div id="creds">
+  <label>Target Computer:</label>
+  <input id="inp-target" placeholder="Leave blank for relay host (local)">
+  <label>Username:</label>
+  <input id="inp-user" placeholder="domain\user">
+  <label>Password:</label>
+  <input id="inp-pass" type="password" placeholder="">
+  <label>API Key:</label>
+  <input id="inp-key" type="password" placeholder="changeme" value="changeme">
+  <button id="btn-clear-creds">Clear</button>
+  <span id="relay-status">● checking...</span>
+  <span style="font-size:11px;color:#30363d;margin-left:8px;">v1.0</span>
+</div>
+
+<!-- Dropdown overlay -->
+<div id="dropdown-overlay">
+  <div id="dropdown-menu"></div>
+</div>
+
+<!-- Menu bar -->
+<div id="menubar">
+  <div id="menu">
+    <button class="menu-btn" data-cat="system">System ▾</button>
+    <button class="menu-btn" data-cat="network">Network ▾</button>
+    <button class="menu-btn" data-cat="security">Security ▾</button>
+    <button class="menu-btn" data-cat="manage">Manage ▾</button>
+    <button class="menu-btn" data-cat="files">Files ▾</button>
+  </div>
+  <div id="right-btns">
+    <button id="btn-kb">📚 Knowledge Base</button>
+    <button id="btn-rdp">🖥️ RDP</button>
+    <button id="ql-0" class="ql-btn empty">Link 1</button>
+    <button id="ql-1" class="ql-btn empty">Link 2</button>
+    <button id="ql-2" class="ql-btn empty">Link 3</button>
+    <button id="ql-3" class="ql-btn empty">Link 4</button>
+    <button id="btn-support" title="Support Discussion">💬</button>
+    <button id="btn-help" title="Help / Documentation">❓</button>
+    <button id="btn-settings" title="Settings">⚙</button>
+  </div>
+</div>
+
+<!-- Content -->
+<div id="content">
+  <div id="welcome">
+    <h1>PowellTec IT Support Tools</h1>
+    <p>Select a tool from the menu above</p>
+    <div class="cards">
+      <div class="card sys" onclick="openMenuByName('system')"><h3>System</h3><p>Apps · Services · Processes · Disk · Sys Info · Event Log · Scheduled Tasks</p></div>
+      <div class="card net" onclick="openMenuByName('network')"><h3>Network</h3><p>IP · Adapters · WiFi · Ping · Sweep · Port · Trace · DNS · Flush · NetStat · Proxy · NIC</p></div>
+      <div class="card sec" onclick="openMenuByName('security')"><h3>Security</h3><p>Security Patches · Firewall Status</p></div>
+      <div class="card mgr" onclick="openMenuByName('manage')"><h3>Manage</h3><p>Users · Groups · Add/Remove · Create · PS-Remote Shell</p></div>
+      <div class="card fil" onclick="openMenuByName('files')"><h3>Files</h3><p>Copy File (UNC path support)</p></div>
+    </div>
+  </div>
+
+  <div id="toolpanel" class="hidden">
+    <div id="toolheader">
+      <div>
+        <h2 id="tool-title"></h2>
+        <div id="tooldesc"></div>
+      </div>
+      <button id="btn-run">Run</button>
+    </div>
+    <div id="params" class="hidden"></div>
+    <div id="output-wrap">
+      <pre id="output">Select a tool and click Run.</pre>
+    </div>
+  </div>
+</div>
+
+<!-- Settings modal -->
+<div class="modal-backdrop" id="settings-backdrop">
+  <div class="modal">
+    <h2>⚙ Settings</h2>
+
+    <label>RDP Default Host</label>
+    <input type="text" id="s-rdp" placeholder="hostname or IP">
+
+    <hr class="modal-sep">
+
+    <label style="display:flex;align-items:center;cursor:pointer;margin-top:0">
+      <input type="checkbox" id="s-newwindow"> Open links in new window
+    </label>
+
+    <hr class="modal-sep">
+
+    <div id="ql-fields"></div>
+
+    <div class="modal-actions">
+      <button class="btn-cancel" id="s-cancel">Cancel</button>
+      <button class="btn-save"   id="s-save">Save</button>
+    </div>
+  </div>
+</div>
+
+<!-- RDP dialog -->
+<div id="rdp-backdrop">
+  <div id="rdp-modal">
+    <h2>🖥️ Remote Desktop Connection</h2>
+    <label style="color:#8b949e;font-size:12px">Host / IP Address</label>
+    <input type="text" id="rdp-host" placeholder="hostname or IP address">
+    <div class="modal-actions" style="margin-top:16px">
+      <button class="btn-cancel" id="rdp-cancel">Cancel</button>
+      <button class="btn-save" style="background:#6e40c9" id="rdp-connect">Connect</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ── Config (localStorage) ─────────────────────────────────────────────────────
+const CFG_KEY = 'pttools_settings';
+
+function loadSettings() {
+  try { return JSON.parse(localStorage.getItem(CFG_KEY) || '{}'); } catch { return {}; }
+}
+
+function saveSettings(s) {
+  localStorage.setItem(CFG_KEY, JSON.stringify(s));
+}
+
+function applySettings() {
+  const s = loadSettings();
+  // RDP
+  document.getElementById('rdp-host').value = s.rdpDefault || '';
+  // Quick links
+  for (let i = 0; i < 4; i++) {
+    const btn  = document.getElementById('ql-' + i);
+    const link = (s.links || [])[i];
+    if (link && link.name && link.url) {
+      btn.textContent = link.name;
+      btn.classList.remove('empty');
+      btn.title = link.url;
+    } else {
+      btn.textContent = 'Link ' + (i + 1);
+      btn.classList.add('empty');
+      btn.title = 'Configure in Settings';
+    }
+  }
+}
+
+// ── Tool definitions ──────────────────────────────────────────────────────────
+const tools = {
+  apps:         { name:'Installed Apps',     desc:'All installed applications, sorted by name.', params:[], script:()=>wrap(`Get-ItemProperty 'HKLM:\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\*','HKLM:\\Software\\Wow6432Node\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\*' | Where-Object {$_.DisplayName} | Select-Object DisplayName,DisplayVersion,Publisher | Sort-Object DisplayName | Format-Table -AutoSize | Out-String -Width 220`) },
+  services:     { name:'Services',           desc:'All Windows services with status and start type.', params:[], script:()=>wrap(`Get-Service | Sort-Object Status,DisplayName | Select-Object Name,DisplayName,Status,StartType | Format-Table -AutoSize | Out-String -Width 220`) },
+  processes:    { name:'Processes',          desc:'Top 50 processes by CPU usage.', params:[], script:()=>wrap(`Get-Process | Sort-Object CPU -Descending | Select-Object -First 50 | Select-Object Name,Id,@{N='CPU';E={[math]::Round($_.CPU,1)}},@{N='Mem MB';E={[math]::Round($_.WorkingSet/1MB,1)}} | Format-Table -AutoSize | Out-String -Width 220`) },
+  disk:         { name:'Disk Space',         desc:'Used, free, and total space for all drives.', params:[], script:()=>wrap(`Get-PSDrive -PSProvider FileSystem | Select-Object Name,@{N='Used GB';E={[math]::Round($_.Used/1GB,2)}},@{N='Free GB';E={[math]::Round($_.Free/1GB,2)}},@{N='Total GB';E={[math]::Round(($_.Used+$_.Free)/1GB,2)}} | Format-Table -AutoSize | Out-String -Width 220`) },
+  sysinfo:      { name:'System Info',        desc:'OS, uptime, RAM, model, BIOS.', params:[], script:()=>wrap(`$os=Get-CimInstance Win32_OperatingSystem;$cs=Get-CimInstance Win32_ComputerSystem;$b=Get-CimInstance Win32_BIOS;[PSCustomObject]@{ComputerName=$env:COMPUTERNAME;OS=$os.Caption;Version=$os.Version;Uptime=((Get-Date)-$os.LastBootUpTime).ToString('d\\d\\ h\\h\\ m\\m');RAM_GB=[math]::Round($cs.TotalPhysicalMemory/1GB,2);Model=$cs.Model;BIOS=$b.SMBIOSBIOSVersion}|Format-List|Out-String -Width 220`) },
+  eventlog:     { name:'Event Log',          desc:'Last 50 System errors/warnings.', params:[], script:()=>wrap(`Get-EventLog -LogName System -EntryType Error,Warning -Newest 50 | Select-Object TimeGenerated,EntryType,Source,Message | Format-Table -AutoSize | Out-String -Width 220`) },
+  scheduled:    { name:'Scheduled Tasks',    desc:'All enabled scheduled tasks.', params:[], script:()=>wrap(`Get-ScheduledTask | Where-Object State -eq 'Ready' | Select-Object TaskName,TaskPath,@{N='NextRun';E={(Get-ScheduledTaskInfo $_.TaskName -ErrorAction SilentlyContinue)?.NextRunTime}} | Format-Table -AutoSize | Out-String -Width 220`) },
+  ipconfig:     { name:'IP Configuration',   desc:'IP addresses, subnet, gateway for all adapters.', params:[], script:()=>wrap(`Get-NetIPConfiguration | Format-List | Out-String -Width 220`) },
+  adapters:     { name:'Network Adapters',   desc:'Physical network adapters and link speed.', params:[], script:()=>wrap(`Get-NetAdapter | Select-Object Name,InterfaceDescription,Status,LinkSpeed,MacAddress | Format-Table -AutoSize | Out-String -Width 220`) },
+  wifiinfo:     { name:'WiFi Info',          desc:'Current WiFi connection details.', params:[], script:()=>wrap(`netsh wlan show interfaces`) },
+  wifiprofiles: { name:'WiFi Profiles',      desc:'All saved WiFi profiles.', params:[], script:()=>wrap(`netsh wlan show profiles`) },
+  ping:         { name:'Ping',               desc:'Ping a host.', params:[{id:'p1',label:'Host',placeholder:'hostname or IP'}], script:(p)=>wrap(`Test-Connection -ComputerName '${esc(p.p1)}' -Count 4 | Format-Table -AutoSize | Out-String -Width 220`) },
+  pingsweep:    { name:'Ping Sweep',         desc:'Sweep a subnet for live hosts.', params:[{id:'p1',label:'Subnet',placeholder:'192.168.1'}], script:(p)=>wrap(`1..254 | ForEach-Object { $ip='${esc(p.p1)}.'+$_; if(Test-Connection $ip -Count 1 -Quiet){ Write-Host "$ip is UP" }} `) },
+  porttester:   { name:'Port Tester',        desc:'Test if a TCP port is open.', params:[{id:'p1',label:'Host',placeholder:'hostname'},{id:'p2',label:'Port',placeholder:'80'}], script:(p)=>wrap(`$r=Test-NetConnection -ComputerName '${esc(p.p1)}' -Port ${esc(p.p2)};Write-Host "Host: $($r.ComputerName)  Port: ${esc(p.p2)}  Open: $($r.TcpTestSucceeded)"`) },
+  traceroute:   { name:'Traceroute',         desc:'Trace route to a host.', params:[{id:'p1',label:'Host',placeholder:'hostname or IP'}], script:(p)=>wrap(`Test-NetConnection -ComputerName '${esc(p.p1)}' -TraceRoute | Select-Object -ExpandProperty TraceRoute | ForEach-Object { Write-Host $_ }`) },
+  dns:          { name:'DNS Lookup',         desc:'Resolve a hostname.', params:[{id:'p1',label:'Host',placeholder:'hostname or domain'}], script:(p)=>wrap(`Resolve-DnsName '${esc(p.p1)}' | Format-Table -AutoSize | Out-String -Width 220`) },
+  flushdns:     { name:'Flush DNS',          desc:'Clear the DNS resolver cache.', params:[], script:()=>wrap(`Clear-DnsClientCache; Write-Host 'DNS cache flushed.'`) },
+  openconn:     { name:'Open Connections',   desc:'Active TCP connections and listening ports.', params:[], script:()=>wrap(`Get-NetTCPConnection | Where-Object State -in 'Established','Listen' | Select-Object LocalAddress,LocalPort,RemoteAddress,RemotePort,State | Sort-Object State,LocalPort | Format-Table -AutoSize | Out-String -Width 220`) },
+  shares:       { name:'Network Shares',     desc:'Shared folders on this machine.', params:[], script:()=>wrap(`Get-SmbShare | Select-Object Name,Path,Description | Format-Table -AutoSize | Out-String -Width 220`) },
+  proxy:        { name:'Proxy Settings',     desc:'Current WinHTTP and IE proxy settings.', params:[], script:()=>wrap(`netsh winhttp show proxy; Get-ItemProperty -Path 'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Internet Settings' | Select-Object ProxyEnable,ProxyServer,ProxyOverride | Format-List | Out-String -Width 220`) },
+  resetnic:     { name:'Reset NIC',          desc:'Reset all network adapters.', params:[], script:()=>wrap(`Get-NetAdapter | Restart-NetAdapter -Confirm:$false; Write-Host 'All adapters restarted.'`) },
+  dhcp:         { name:'DHCP Stats',         desc:'DHCP lease info for all adapters.', params:[], script:()=>wrap(`Get-NetIPAddress -AddressFamily IPv4 | Where-Object {$_.PrefixOrigin -eq 'Dhcp'} | Select-Object InterfaceAlias,IPAddress,PrefixLength,@{N='Lease';E={$_.ValidLifetime}} | Format-Table -AutoSize | Out-String -Width 220`) },
+  patches:      { name:'Security Patches',   desc:'Installed Windows security updates.', params:[], script:()=>wrap(`Get-HotFix | Where-Object {$_.Description -match 'Security'} | Sort-Object InstalledOn -Descending | Select-Object HotFixID,Description,InstalledOn,InstalledBy | Format-Table -AutoSize | Out-String -Width 220`) },
+  firewall:     { name:'Firewall Status',    desc:'Windows Firewall status for all profiles.', params:[], script:()=>wrap(`Get-NetFirewallProfile | Select-Object Name,Enabled,DefaultInboundAction,DefaultOutboundAction | Format-Table -AutoSize | Out-String -Width 220`) },
+  users:        { name:'Local Users',        desc:'All local user accounts.', params:[], script:()=>wrap(`Get-LocalUser | Select-Object Name,Enabled,LastLogon,PasswordLastSet,Description | Format-Table -AutoSize | Out-String -Width 220`) },
+  groups:       { name:'Local Groups',       desc:'All local groups and their members.', params:[], script:()=>wrap('Get-LocalGroup | ForEach-Object { Write-Host ("=== " + $_.Name + " ==="); Get-LocalGroupMember $_.Name -ErrorAction SilentlyContinue | Select-Object Name,ObjectClass | Format-Table -AutoSize | Out-String -Width 220 }') },
+  adduser:      { name:'Add User to Group',  desc:'Add a user to a local group.', params:[{id:'p1',label:'Username',placeholder:'username'},{id:'p2',label:'Group',placeholder:'Administrators'}], script:(p)=>wrap(`Add-LocalGroupMember -Group '${esc(p.p2)}' -Member '${esc(p.p1)}'; Write-Host 'Done.'`) },
+  removeuser:   { name:'Remove from Group',  desc:'Remove a user from a local group.', params:[{id:'p1',label:'Username',placeholder:'username'},{id:'p2',label:'Group',placeholder:'Administrators'}], script:(p)=>wrap(`Remove-LocalGroupMember -Group '${esc(p.p2)}' -Member '${esc(p.p1)}'; Write-Host 'Done.'`) },
+  createuser:   { name:'Create Local User',  desc:'Create a new local user account.', params:[{id:'p1',label:'Username',placeholder:'newuser'},{id:'p2',label:'Password',placeholder:'TempPass123!'}], script:(p)=>wrap(`$pw=ConvertTo-SecureString '${esc(p.p2)}' -AsPlainText -Force; New-LocalUser -Name '${esc(p.p1)}' -Password $pw -PasswordNeverExpires; Write-Host 'User created.'`) },
+  psremote:     { name:'PS-Remote Shell',    desc:'Launch a PS-Remote session to the target.', params:[], script:()=>{ const t=target(); return t ? wrap(`Enter-PSSession -ComputerName '${esc(t)}'`) : `Write-Host 'Enter a target computer name in the bar above.'`} },
+  copyfile:     { name:'Copy File',          desc:'Copy a file. Use UNC paths for network destinations (\\\\server\\share\\file).', params:[{id:'p1',label:'Source',placeholder:'\\\\server\\share\\file.txt'},{id:'p2',label:'Destination',placeholder:'\\\\server\\share\\dest\\'}], script:(p)=>`$src='${esc(p.p1)}'\n$dst='${esc(p.p2)}'\nWrite-Host "Copying: $src"\nWrite-Host "     To: $dst"\nCopy-Item -Path $src -Destination $dst -Force -ErrorAction Stop\n$size=(Get-Item $src).Length\nWrite-Host "Done. $([math]::Round($size/1KB,1)) KB copied."` },
+};
+
+// ── Helpers ───────────────────────────────────────────────────────────────────
+const esc    = v => (v||'').replace(/'/g,"''");
+const target = () => document.getElementById('inp-target').value.trim();
+const user   = () => document.getElementById('inp-user').value.trim();
+const pass   = () => document.getElementById('inp-pass').value;
+const apiKey = () => document.getElementById('inp-key').value;
+
+function openLink(url) {
+  const s = loadSettings();
+  if (s.newWindow) {
+    window.open(url, '_blank', 'noopener,noreferrer,width=1200,height=800');
+  } else {
+    window.open(url, '_blank', 'noopener,noreferrer');
+  }
+}
+
+function wrap(cmd) {
+  const t = target();
+  if (!t) return cmd;
+  const u = user(), p = pass();
+  const cred = u && p
+    ? `$secpw=ConvertTo-SecureString '${esc(p)}' -AsPlainText -Force\n$cred=New-Object -TypeName System.Management.Automation.PSCredential -ArgumentList '${esc(u)}',$secpw\n\n`
+    : '';
+  const credArg = u && p ? ' -Credential $cred' : '';
+  return `${cred}Invoke-Command -ComputerName '${esc(t)}'${credArg} -ScriptBlock {\n${cmd}\n}`;
+}
+
+// ── Menu definitions ──────────────────────────────────────────────────────────
+const menus = {
+  system:   [ ['apps','Installed Apps'],['services','Services'],['processes','Processes'],['disk','Disk Space'],['sysinfo','System Info'],null,['eventlog','Event Log'],['scheduled','Scheduled Tasks'] ],
+  network:  [ ['ipconfig','IP Configuration'],['adapters','Network Adapters'],['wifiinfo','WiFi Info'],['wifiprofiles','WiFi Profiles'],null,['ping','Ping'],['pingsweep','Ping Sweep'],['porttester','Port Tester'],['traceroute','Traceroute'],null,['dns','DNS Lookup'],['flushdns','Flush DNS'],['openconn','Open Connections'],['shares','Network Shares'],['proxy','Proxy Settings'],['resetnic','Reset NIC'],['dhcp','DHCP Stats'] ],
+  security: [ ['patches','Security Patches'],['firewall','Firewall Status'] ],
+  manage:   [ ['users','Local Users'],['groups','Local Groups'],['adduser','Add User to Group'],['removeuser','Remove User from Group'],['createuser','Create Local User'],['psremote','PS-Remote Shell'] ],
+  files:    [ ['copyfile','Copy File'] ],
+};
+
+// ── Menu logic ────────────────────────────────────────────────────────────────
+let currentTool = null;
+let activeMenuBtn = null;
+const overlay = document.getElementById('dropdown-overlay');
+const ddMenu  = document.getElementById('dropdown-menu');
+
+function closeAll() {
+  overlay.classList.remove('open');
+  if (activeMenuBtn) { activeMenuBtn.classList.remove('active'); activeMenuBtn = null; }
+}
+
+function openMenu(cat, btn) {
+  const items = menus[cat];
+  if (!items) return;
+  ddMenu.innerHTML = items.map(item =>
+    item === null ? '<hr>' : `<a href="#" data-tool="${item[0]}">${item[1]}</a>`
+  ).join('');
+  ddMenu.querySelectorAll('a').forEach(a => {
+    a.addEventListener('click', e => { e.preventDefault(); closeAll(); loadTool(a.dataset.tool); });
+  });
+  const r = btn.getBoundingClientRect();
+  ddMenu.style.top  = r.bottom + 'px';
+  ddMenu.style.left = r.left + 'px';
+  overlay.classList.add('open');
+  btn.classList.add('active');
+  activeMenuBtn = btn;
+}
+
+document.querySelectorAll('.menu-btn').forEach(btn => {
+  btn.addEventListener('click', e => {
+    e.stopPropagation();
+    const cat = btn.dataset.cat;
+    if (overlay.classList.contains('open') && activeMenuBtn === btn) { closeAll(); return; }
+    closeAll();
+    openMenu(cat, btn);
+  });
+});
+
+overlay.addEventListener('click', closeAll);
+
+function openMenuByName(cat) {
+  const btn = document.querySelector(`.menu-btn[data-cat="${cat}"]`);
+  if (btn) openMenu(cat, btn);
+}
+
+function loadTool(key) {
+  const def = tools[key];
+  if (!def) return;
+  currentTool = { key, def };
+  document.getElementById('welcome').classList.add('hidden');
+  document.getElementById('toolpanel').classList.remove('hidden');
+  document.getElementById('tool-title').textContent = def.name;
+  document.getElementById('tooldesc').textContent = def.desc;
+  document.getElementById('output').textContent = 'Click Run to execute.';
+
+  const paramsEl = document.getElementById('params');
+  paramsEl.innerHTML = '';
+  if (def.params.length) {
+    paramsEl.classList.remove('hidden');
+    def.params.forEach(p => {
+      const lbl = document.createElement('label');
+      lbl.textContent = p.label + ':';
+      const inp = document.createElement('input');
+      inp.id = 'param-' + p.id;
+      inp.placeholder = p.placeholder || '';
+      paramsEl.appendChild(lbl);
+      paramsEl.appendChild(inp);
+    });
+  } else {
+    paramsEl.classList.add('hidden');
+  }
+}
+
+// ── Run ───────────────────────────────────────────────────────────────────────
+document.getElementById('btn-run').addEventListener('click', runTool);
+
+async function runTool() {
+  if (!currentTool) return;
+  const btn = document.getElementById('btn-run');
+  const out = document.getElementById('output');
+  btn.disabled = true;
+  out.textContent = 'Running...';
+
+  const params = {};
+  currentTool.def.params.forEach(p => {
+    params[p.id] = document.getElementById('param-' + p.id)?.value || '';
+  });
+
+  const script = currentTool.def.params.length
+    ? currentTool.def.script(params)
+    : currentTool.def.script();
+
+  try {
+    const res = await fetch('/run', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-Api-Key': apiKey() },
+      body: JSON.stringify({ script })
+    });
+    if (res.status === 401) { out.textContent = 'Unauthorized — check your API key.'; return; }
+    const data = await res.json();
+    out.textContent = data.output || '(no output)';
+  } catch (err) {
+    out.textContent = 'Could not reach relay: ' + err.message;
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+// ── Knowledge Base ─────────────────────────────────────────────────────────────
+document.getElementById('btn-kb').addEventListener('click', () =>
+  openLink('https://notebooklm.google.com/notebook/0d70e944-e6cc-4485-a888-f71f4419168b?authuser=1'));
+
+// ── Quick links ───────────────────────────────────────────────────────────────
+for (let i = 0; i < 4; i++) {
+  document.getElementById('ql-' + i).addEventListener('click', () => {
+    const s    = loadSettings();
+    const link = (s.links || [])[i];
+    if (link && link.url) openLink(link.url);
+  });
+}
+
+// ── RDP ───────────────────────────────────────────────────────────────────────
+const rdpBackdrop = document.getElementById('rdp-backdrop');
+const rdpHostInput = document.getElementById('rdp-host');
+
+document.getElementById('btn-rdp').addEventListener('click', () => {
+  const s = loadSettings();
+  rdpHostInput.value = s.rdpDefault || '';
+  rdpBackdrop.classList.add('open');
+  setTimeout(() => { rdpHostInput.focus(); rdpHostInput.select(); }, 50);
+});
+
+document.getElementById('rdp-cancel').addEventListener('click', () =>
+  rdpBackdrop.classList.remove('open'));
+
+document.getElementById('rdp-connect').addEventListener('click', () => {
+  const host = rdpHostInput.value.trim();
+  if (!host) return;
+  rdpBackdrop.classList.remove('open');
+  const rdpContent = `full address:s:${host}\nprompt for credentials:i:1\nusername:s:\n`;
+  const blob = new Blob([rdpContent], { type: 'application/x-rdp' });
+  const url  = URL.createObjectURL(blob);
+  const a    = document.createElement('a');
+  a.href     = url;
+  a.download = `connect-${host}.rdp`;
+  a.style.display = 'none';
+  document.body.appendChild(a);
+  a.click();
+  setTimeout(() => { URL.revokeObjectURL(url); document.body.removeChild(a); }, 500);
+});
+
+rdpHostInput.addEventListener('keydown', e => {
+  if (e.key === 'Enter')  document.getElementById('rdp-connect').click();
+  if (e.key === 'Escape') rdpBackdrop.classList.remove('open');
+});
+
+// ── Settings modal ────────────────────────────────────────────────────────────
+const settingsBackdrop = document.getElementById('settings-backdrop');
+
+function openSettingsModal() {
+  const s = loadSettings();
+  document.getElementById('s-rdp').value         = s.rdpDefault || '';
+  document.getElementById('s-newwindow').checked  = !!s.newWindow;
+
+  const qlFields = document.getElementById('ql-fields');
+  qlFields.innerHTML = '';
+  for (let i = 0; i < 4; i++) {
+    const link = (s.links || [])[i] || {};
+    qlFields.innerHTML += `
+      <div style="margin-bottom:10px">
+        <div style="font-size:12px;color:#8b949e;margin-bottom:4px">Button ${i+1}</div>
+        <div class="field-row">
+          <input type="text" id="ql-name-${i}" placeholder="Button name" value="${escHtml(link.name||'')}">
+          <input type="text" id="ql-url-${i}"  placeholder="https://..." value="${escHtml(link.url||'')}">
+        </div>
+        <div class="field-error" id="ql-err-${i}"></div>
+      </div>`;
+  }
+  settingsBackdrop.classList.add('open');
+}
+
+function escHtml(s) {
+  return s.replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+}
+
+document.getElementById('btn-support').addEventListener('click', () =>
+  window.open('https://groups.google.com/d/forum/powelltooltalk', '_blank'));
+document.getElementById('btn-help').addEventListener('click', () =>
+  window.open('https://docs.google.com/document/d/1GAKlQmspUTn7rM4OzAwovkaq_p0ins6x7BrIdSLjCp4/edit', '_blank'));
+document.getElementById('btn-settings').addEventListener('click', openSettingsModal);
+document.getElementById('s-cancel').addEventListener('click', () =>
+  settingsBackdrop.classList.remove('open'));
+
+settingsBackdrop.addEventListener('click', e => {
+  if (e.target === settingsBackdrop) settingsBackdrop.classList.remove('open');
+});
+
+document.getElementById('s-save').addEventListener('click', () => {
+  let valid = true;
+  const links = [];
+  for (let i = 0; i < 4; i++) {
+    const name = document.getElementById('ql-name-' + i).value.trim();
+    const url  = document.getElementById('ql-url-'  + i).value.trim();
+    const err  = document.getElementById('ql-err-'  + i);
+    err.textContent = '';
+    if (!name && !url) { links.push({}); continue; }
+    if (url && !url.includes('://')) {
+      err.textContent = 'URL must contain :// (e.g. https:// or rdp://)';
+      valid = false; continue;
+    }
+    links.push({ name, url });
+  }
+  if (!valid) return;
+
+  saveSettings({
+    rdpDefault: document.getElementById('s-rdp').value.trim(),
+    newWindow:  document.getElementById('s-newwindow').checked,
+    links
+  });
+  applySettings();
+  settingsBackdrop.classList.remove('open');
+});
+
+// ── Clear creds ────────────────────────────────────────────────────────────────
+document.getElementById('btn-clear-creds').addEventListener('click', () => {
+  ['inp-target','inp-user','inp-pass'].forEach(id => document.getElementById(id).value = '');
+});
+
+// ── Ping relay on load ─────────────────────────────────────────────────────────
+(async function ping() {
+  const el = document.getElementById('relay-status');
+  try {
+    const r = await fetch('/ping');
+    const d = await r.json();
+    el.textContent = '● relay online ' + d.version;
+    el.className = 'ok';
+  } catch {
+    el.textContent = '● relay offline';
+    el.className = 'err';
+  }
+})();
+
+// ── Init ──────────────────────────────────────────────────────────────────────
+applySettings();
+</script>
+</body>
+</html>

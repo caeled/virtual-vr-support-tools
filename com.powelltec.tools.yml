@@ -1,0 +1,25 @@
+app-id: com.powelltec.PowellTecTools
+runtime: org.freedesktop.Platform
+runtime-version: '24.08'
+sdk: org.freedesktop.Sdk
+command: PowellTecTools
+
+finish-args:
+  - --share=network
+  - --socket=fallback-x11
+  - --socket=wayland
+  - --device=dri
+  - --filesystem=host
+  - --talk-name=org.freedesktop.Flatpak
+
+modules:
+  - name: PowellTecTools
+    buildsystem: simple
+    build-commands:
+      - install -Dm755 PowellTecTools /app/bin/PowellTecTools
+      - install -Dm644 com.powelltec.PowellTecTools.desktop /app/share/applications/com.powelltec.PowellTecTools.desktop
+    sources:
+      - type: file
+        path: publish/linux-x64/PowellTecTools
+      - type: file
+        path: com.powelltec.PowellTecTools.desktop
