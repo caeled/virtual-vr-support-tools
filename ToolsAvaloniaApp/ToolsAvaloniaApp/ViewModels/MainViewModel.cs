@@ -197,6 +197,37 @@ $cred  = New-Object -TypeName System.Management.Automation.PSCredential -Argumen
     private string NeedsTarget(string msg = "Enter a Target Computer name in the bar above, then run again.")
         => $"Write-Host '{msg}'";
 
+    private string PulseRelayArgs()
+    {
+        var mode = _p1.Trim().ToLowerInvariant();
+        var args = mode switch
+        {
+            "learn" => "relay --learn",
+            _       => mode,
+        };
+        if (!string.IsNullOrWhiteSpace(_p2)) args = (args + " " + _p2.Trim()).Trim();
+        return args;
+    }
+
+    // Field tools are standalone instruments that ship beside this app in the
+    // Windows build folder. Run opens the tool itself in its own window; the
+    // output pane here only reports whether it was found and launched. They
+    // run on THIS machine — the target/credentials bar does not apply.
+    private string LaunchFieldTool(string exeName, string args, string displayName)
+    {
+        var dir     = AppContext.BaseDirectory.Replace("'", "''");
+        var argPart = string.IsNullOrWhiteSpace(args) ? "" : $" -ArgumentList '{args.Replace("'", "''")}'";
+        return $@"
+$exe = Join-Path '{dir}' '{exeName}'
+if (-not (Test-Path $exe)) {{
+    Write-Host '{displayName} was not found beside PowellTecTools.exe.'
+    Write-Host 'It ships inside the PowellTecTools-win-x64 build folder. Put {exeName} next to PowellTecTools.exe and run again.'
+}} else {{
+    Start-Process $exe{argPart}
+    Write-Host '{displayName} opened in its own window.'
+}}";
+    }
+
     private string SafeP(string v) => v.Replace("'", "''");
 
     private Dictionary<string, ToolDef> BuildTools() => new()
@@ -508,6 +539,20 @@ $size = (Get-Item $src -ErrorAction SilentlyContinue).Length
 Write-Host ""Done. $([math]::Round($size/1KB,1)) KB copied.""",
             P1Label: "Source",      P1Water: @"C:\path\file.txt  or  /Users/name/file  or  \\server\share\file",
             P2Label: "Destination", P2Water: @"C:\dest\folder\  or  \\server\share\"),
+
+        // ── Field Tools ─────────────────────────────────────────────────────
+        ["pulserelay"] = new("PulseRelay — BLE Link Tool",
+            "Measures a one-way Bluetooth link where it lands: scan shows live signal strength, average, jitter and packet counts; pulse sends a one-way command; relay learns the real controller's signature and re-shouts it (learn runs that one-time capture). It opens in its own console window — a live instrument, not a report — and runs on THIS machine, not the target. Windows only. Leave Mode blank for its menu.",
+            () => LaunchFieldTool("PulseRelay.exe", PulseRelayArgs(), "PulseRelay"),
+            P1Label: "Mode",       P1Water: "scan · pulse · relay · learn",
+            P2Label: "Extra args", P2Water: "e.g. --seconds 30   (optional)"),
+
+        ["wifilens"] = new("PC Wi-Fi Lens",
+            "A Wi-Fi analyzer for the machine you are standing at: nearby networks with BSSID, band, channel, RSSI and driver-reported quality, a rolling trace of the connected radio, and a channel-crowding view. It opens in its own window and runs on THIS machine, not the target. Type demo in Mode for its clearly labeled fictional data. Windows only.",
+            () => LaunchFieldTool("WiFiLens.exe",
+                string.Equals(_p1.Trim(), "demo", StringComparison.OrdinalIgnoreCase) ? "--demo" : "",
+                "PC Wi-Fi Lens"),
+            P1Label: "Mode", P1Water: "leave blank for live, or: demo"),
     };
 
     private void OnMany(params string[] names)

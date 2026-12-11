@@ -44,6 +44,22 @@ the same collaboration standards so any AI collaborator can pick up either one.
   process management, WinRM toggling, Wake on LAN, Android wireless ADB.
 - `DockerServices/` — Docker Compose setups (EmulatorJS, Guacamole HTML5 remote
   desktop); Fedora host path, with a Windows Docker host setup as interim.
+- `PulseRelay/` — one-way BLE advertisement diagnostic and relay (scan / pulse /
+  relay) for weak Bluetooth links; a single Program.cs by design. Joined the suite
+  2026-12-11 at Steve's direction; its public shareware home stays
+  caeled/pulse-relay. The Avalonia workflow's Windows job publishes it into the
+  PowellTecTools-win-x64 build folder, beside the main app.
+- `PcWifiLens/` — PC Wi-Fi Lens, a single-file WinForms Wi-Fi analyzer
+  (WiFiLens.cs, compiled with Add-Type against .NET Framework, exactly as its
+  Build.ps1 does). Joined the suite 2026-12-11 at Steve's direction. It began
+  as a personal tool; Steve retired that marking the same day ("it has proven
+  itself") and its README now says so. The Avalonia workflow's Windows job
+  builds it into the same build folder.
+- Both field tools are first-class entries in the Avalonia app itself: a
+  Field Tools menu (PulseRelay — BLE Link Tool, PC Wi-Fi Lens). They are live
+  instruments, not reports, so Run launches the tool's own window from beside
+  PowellTecTools.exe; they run on the local machine, never against the
+  target/credentials bar, and they are Windows-only.
 - `Personal/` — personal scripts and data; treat contents as private by default.
 - Root utilities: `Enable-RemoteManagement.ps1` (WMI/WinRM/DCOM enablement),
   `wol_listen.ps1` (Wake on LAN listener), `BUILD-PORTABLE.cmd` (USB portable

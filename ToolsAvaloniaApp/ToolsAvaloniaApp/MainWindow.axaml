@@ -234,6 +234,10 @@
           <Separator/>
           <MenuItem Header="PS-Remote Shell"    Command="{Binding SelectToolCommand}" CommandParameter="psremote"/>
         </MenuItem>
+        <MenuItem Header="Field Tools">
+          <MenuItem Header="PulseRelay — BLE Link Tool" Command="{Binding SelectToolCommand}" CommandParameter="pulserelay"/>
+          <MenuItem Header="PC Wi-Fi Lens"              Command="{Binding SelectToolCommand}" CommandParameter="wifilens"/>
+        </MenuItem>
         <MenuItem Header="Output">
           <MenuItem Header="Clear Output" Command="{Binding ClearOutputCommand}"/>
           <Separator/>
