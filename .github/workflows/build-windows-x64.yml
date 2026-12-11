@@ -1,0 +1,42 @@
+name: Build PowellTec Tools (Windows x64)
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install .NET 9
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '9.0.x'
+
+      - name: Publish single-file Windows exe
+        run: |
+          dotnet publish ToolsAvaloniaApp/ToolsAvaloniaApp/ToolsAvaloniaApp.csproj `
+            -p:PublishProfile=win-x64-single `
+            --nologo
+
+      - name: Publish PulseRelay into the Windows build folder
+        run: |
+          dotnet publish PulseRelay/PulseRelay.csproj `
+            -c Release -r win-x64 --self-contained false `
+            -o publish/win-x64 --nologo
+
+      - name: Build PC WiFi Lens into the Windows build folder
+        shell: powershell
+        run: |
+          Add-Type -Path PcWifiLens/WiFiLens.cs -OutputAssembly publish/win-x64/WiFiLens.exe -OutputType WindowsApplication -ReferencedAssemblies 'System.dll','System.Core.dll','System.Drawing.dll','System.Windows.Forms.dll'
+
+      - name: Upload Windows build folder
+        uses: actions/upload-artifact@v4
+        with:
+          name: PowellTecTools-win-x64
+          path: publish/win-x64/
+          if-no-files-found: error
